@@ -1,0 +1,25 @@
+# Explicitly stage source files. Exclude study inputs, tables, figures, keys and logs by default.
+*
+!*/
+!*.py
+!*.cpp
+!*.sh
+!*.bash
+!*.r
+!*.R
+!/.gitignore
+!/README.md
+!/sources.tsv
+**/raw_data/
+**/work/
+**/metadata/
+**/clinical_validation/private/
+**/private/
+**/env/
+**/.venv/
+**/site-packages/
+**/__pycache__/
+**/archive_preparation/
+**/outputs/
+**/logs/
+**/dossiers/

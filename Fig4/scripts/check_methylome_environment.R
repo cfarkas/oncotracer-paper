@@ -1,0 +1,8 @@
+args<-commandArgs(trailingOnly=TRUE);root<-normalizePath(args[1])
+.libPaths(c(file.path(root,'benchmark/Rlib'),.libPaths()))
+lock<-read.delim(file.path(root,'benchmark/inputs/R_package_versions.tsv'),stringsAsFactors=FALSE)
+versions<-vapply(lock$package,function(p){if(!requireNamespace(p,quietly=TRUE))stop(p,' is required; install the locked version into Fig4/benchmark/Rlib');as.character(packageVersion(p))},'')
+if(any(versions!=lock$version))stop('R package versions differ from benchmark/inputs/R_package_versions.tsv')
+write.table(data.frame(package=lock$package,version=versions),file.path(root,'benchmark/provenance/R_environment.tsv'),sep='\t',quote=FALSE,row.names=FALSE)
+writeLines(c(R.version.string,capture.output(sessionInfo())),file.path(root,'benchmark/provenance/R_session.txt'))
+cat('Verified',nrow(lock),'locked R package versions for the methylome benchmark\n')
