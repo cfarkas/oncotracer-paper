@@ -4,11 +4,12 @@ This private repository contains the analysis and figure code for the low-pass w
 
 ## Check the source
 
-Use Python 3.12 and Bash. The first command checks every indexed file against its SHA-256 digest and parses the Python and shell programs. The second builds the projection utility with a C++17 compiler and HTSlib and tests it on synthetic alignments. Set `HTSLIB_PREFIX` when the library and samtools use different prefixes.
+Use Python 3.12 and Bash. The first command checks every indexed file against its SHA-256 digest and parses the Python and shell programs. The second builds the projection utility with a C++17 compiler and HTSlib and tests it on synthetic alignments. The third checks the archive selection rules on synthetic libraries. Set `HTSLIB_PREFIX` when the library and samtools use different prefixes.
 
 ```sh
 python3 verify.py
 python3 run_settings/data_release/test_projection.py
+python3 run_settings/data_release/test_archive_review.py
 ```
 
 ## Find an analysis
@@ -36,6 +37,10 @@ python3 verify.py --bindings "$PRIVATE_SETTINGS" --dest "$NEW_PRIVATE_BUILD"
 Use a new directory outside this checkout. It contains restored code only. The analysis also requires the controlled inputs, reference atlases, model weights, software environments and original project layout. Copying the code alone cannot reproduce clinical results. The figure entry points run from the study root. Each `FigN/make_figureN.sh` uses the corresponding analysis inputs. Run `bash Fig5/make_figure5.sh --check` or `bash Fig6/make_figure6.sh --check` for the corresponding result checks. Consult the local study guide for individual rebuild options.
 
 The snapshot excludes clinical intake, participant registries, transfer credentials, email tooling, archived run copies, third-party environments and generated data. Keep keys, identifiers, reads, results and all linkable metadata in controlled storage. No data release or secondary-use permission is granted here.
+
+## Archive preparation
+
+Run the archive scripts only from the protected study workspace. The library inventory links analytical alignments to original acquisition files. The review lists exclude cell-free material and distinguish paired FASTQs, nanopore FASTQs and the corresponding instrument signal. The scripts retain original files in place. The review lists use coded library and specimen aliases and remain on hold. Completing a checksum or a projection does not authorize release.
 
 ## Processed reads
 
