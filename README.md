@@ -2,7 +2,9 @@
 
 [![OncoTracer](https://img.shields.io/github/v/release/cfarkas/oncotracer)](https://github.com/cfarkas/oncotracer/releases) [![Documentation](https://img.shields.io/badge/docs-read%20the%20guide-blue)](https://cfarkas.github.io/oncotracer/cohort/)
 
-Scripts for the eight figures and seven supplementary figures in the OncoTracer study. Use the example below to estimate blood cell composition and compare DNA methylation between groups.
+**Figure 4** estimates the share of DNA from each reference cell type. **Figure 8** compares methylation at transcription factor binding regions before and after accounting for cell composition.
+
+[Try the example](#quick-start) · [Run your samples](#run-your-samples) · [Repeat Figure 8 with public data](#repeat-figure-8-with-public-data) · [Find a figure](#find-a-figure)
 
 ## Quick start
 
@@ -24,7 +26,16 @@ Open `demo/results/`.
 * **`factor_heatmap_1_1.pdf`** shows methylation differences before and after accounting for cell composition.
 * **`factor_tests.tsv`** lists the effects and their statistical significance.
 
-[Run your own samples](https://cfarkas.github.io/oncotracer/cohort/) · [How the example works](example.py)
+## Run your samples
+
+Use the [Nanopore cohort guide](https://cfarkas.github.io/oncotracer/cohort/) to [prepare a sample table](https://cfarkas.github.io/oncotracer/cohort/#prepare-the-sample-table). Each row points to one library with methylation calls. After the quick start, run these commands from `oncotracer-paper`.
+
+```bash
+source .example-env/bin/activate
+oncotracer cohort --samples samples.tsv --outdir cohort --contrast ALL AML
+```
+
+Replace `ALL` and `AML` with the two blood or marrow groups in your table. Here they stand for acute lymphoblastic leukemia and acute myeloid leukemia. For cell estimates alone, omit `--contrast ALL AML`. Open `cohort/results/` to [read the results](https://cfarkas.github.io/oncotracer/cohort/#read-the-results).
 
 ## Repeat Figure 8 with public data
 
