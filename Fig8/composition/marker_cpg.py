@@ -136,11 +136,6 @@ def extract():
     )
 
 
-# The figure has space for 12 rows per marker set. Keep the actual sites
-# available for inspection, including positions missed in every sample.
-BANDS = 12
-
-
 def inputs():
     regions = pd.read_table(OUT / "marker_regions.tsv").set_index("region")
     sites = pd.read_table(SITE_FILE)
@@ -178,10 +173,8 @@ def summaries():
     assert len(fraction) == 17 * 16
     share = fraction.pivot(index="unit", columns="state", values="fraction")
     top = share.rank(axis=1, ascending=False, method="min") <= 3
-    result = []
     summary = []
     for state, positions in sets(regions, sites):
-        blocks = np.array_split(positions, BANDS)
         for col, person in enumerate(people.itertuples(), 1):
             j = units.index(person.unit)
 
@@ -205,8 +198,6 @@ def summaries():
                     top_three=top.loc[person.unit, state],
                 )
             )
-            for band, ix in enumerate(blocks, 1):
-                result.append(dict(**signals(ix), band=band))
     profiles = []
     for col, person in enumerate(people.itertuples(), 1):
         j = units.index(person.unit)
@@ -226,7 +217,6 @@ def summaries():
         )
     for name, rows in [
         ("marker_signal", summary),
-        ("marker_bands", result),
         ("marker_samples", profiles),
     ]:
         pd.DataFrame(rows).to_csv(

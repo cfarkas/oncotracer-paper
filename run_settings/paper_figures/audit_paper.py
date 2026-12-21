@@ -25,7 +25,7 @@ LAYOUT = {
     "Fig5": "Motif coverage|Motif variants|Chromosome profiles|Site versus flank replication|Motif centers between groups|Read examples|Motifs by tissue|Leukemia subtype contrast|Paired motif comparison|Clinical and cell associations",
     "Fig6": "Marrow case|Spanning reads|Promoter methylation|Linked genes|Culture flow cytometry|Marrow immunostaining|CNS case|Spanning reads|Promoter methylation|Linked genes|CNS immunostaining",
     "Fig7": "Training design|TAOK3 reads|UEVLD reads|Six candidate blocks|Within-read patterns|Site and flank distributions|Switches across factors|Blood cell map|Single-cell groups|Reference contrasts|Mixed reads",
-    "Fig8": "Cell mixture and reference binding sites|Measured and residual contrasts|Eight shared factors|CpG modification across EB50 marker regions",
+    "Fig8": "Cell mixture and reference binding sites|Measured and residual contrasts|Eight shared factors|CpG modification across EB50 marker regions|CpGs by genomic feature",
     "Supp1": "|".join(["Candidate breakpoint and translations"] * 14),
     "Supp2": "Template depth|ClinVar observations|Variant evidence|Read counts",
     "Supp3": "Model design|Training curves|Blood benchmarks|Brain benchmarks",
@@ -130,17 +130,29 @@ def panels():
                 with (dest / "composition/results/marker_signal.tsv").open() as handle:
                     signal = list(csv.DictReader(handle, delimiter="\t"))
                 assert len(signal) == 272 and sum(t["top_three"] == "True" for t in signal) == 48
-                assert "140,278" in text and "Top 3 EB50 shares" in text and "*" not in text
+                assert "CpGs measured" in text and "Top 3 EB50 shares" in text
                 assert "associations" not in text.lower() and "Raw P" not in text
-                status = "Descriptive"
-                detail = "CpGs at EB50 markers in 16 study participants. Rings show the three largest EB50 shares per person."
+                symbols = Counter(t["symbol"] for t in tests if t["panel"] == "D")
+                assert symbols and symbols == Counter(re.findall(r"\*+", text)), key
+                status = "Adjusted"
+                detail = "Cell marker contrasts within study and material, adjusted across 102 tests. Rings show the three largest EB50 shares per person."
+            elif key == "Fig8E":
+                with (dest / "composition/results/genomic_context.tsv").open() as handle:
+                    codes = {row["sample"] for row in csv.DictReader(handle, delimiter="\t")}
+                assert len(codes) == 16 and all(code in text for code in codes)
+                with (dest / "composition/results/context_global.tsv").open() as handle:
+                    (summary,) = [r for r in csv.DictReader(handle, delimiter="\t")
+                                  if r["study"]=="Combined" and r["endpoint"]=="Modification"]
+                assert f"Overall q = {float(summary['q']):.3f}" in text
+                status = "Adjusted"
+                detail = "The bars count each autosomal CpG once. The profile test compares seven regional means, adjusted across nine tests."
             elif name == "Fig8":
                 subset = [t for t in tests if t["panel"] == letter]
                 expected = Counter(t["symbol"] for t in subset)
                 assert expected and expected == Counter(re.findall(r"\*+", text)), key
                 status = "Adjusted"
                 detail = f"{len(subset)} significant annotation(s). " + REUSE.get(
-                    letter, "See B-C Figure tests."
+                    letter, "See B-D Figure tests."
                 )
             yield dict(
                 figure=name,
@@ -174,7 +186,7 @@ def scripts():
 
 def main():
     rows = list(panels())
-    assert len(rows) == 105 and set(EVIDENCE) <= {r["figure"] + r["panel"] for r in rows}
+    assert len(rows) == 106 and set(EVIDENCE) <= {r["figure"] + r["panel"] for r in rows}
     tsv("panel_audit.tsv", rows)
     programs, current, duplicates = scripts()
     print(f"{len(LAYOUT)} figures, {len(rows)} panels, {len(programs)} source files checked")

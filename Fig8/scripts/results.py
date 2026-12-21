@@ -91,8 +91,22 @@ def figure_tests():
                 294,
                 "B-C Subtype tests",
             )
+    regions = read("context_tests")
+    for t in regions.query("endpoint=='EB50 markers' and q<0.05").itertuples():
+        add(
+            "D",
+            t.study,
+            t.feature,
+            "Marker modification, ALL minus AML (pp)",
+            t.n_all + t.n_aml,
+            t.all_minus_aml_pp,
+            t.p,
+            t.q,
+            len(regions),
+            "D-E Feature tests",
+        )
     out = pd.DataFrame(rows).sort_values("panel", kind="stable")
-    assert out.panel.value_counts().to_dict() == dict(B=35, C=8)
+    assert out.panel.value_counts().to_dict() == dict(B=35, C=8, D=4)
     assert not out.duplicated(["panel", "study", "endpoint"]).any()
     return out, data
 

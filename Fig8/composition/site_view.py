@@ -1,4 +1,4 @@
-"""Write an offline, controlled-access view of every site underlying Figure 8D."""
+"""Write an offline, controlled-access view of Figure 8D sites and Figure 8E profiles."""
 
 import base64
 import gzip
@@ -10,12 +10,13 @@ import numpy as np
 import pandas as pd
 
 from marker_cpg import OUT, inputs, sets
+from genomic_context import display_samples
 
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
-<title>Figure 8D | CpG modification at EB50 markers</title>
+<title>Figure 8D–E | CpG modification</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0 auto;padding:24px 3vw;max-width:1550px;font:15px/1.45 system-ui,sans-serif;color:#182833;font-variant-numeric:tabular-nums}
@@ -44,11 +45,18 @@ input{flex:1 1 80px;accent-color:#147779}
 #help{font-size:13px;margin:8px 0 14px}
 details{border-top:1px solid #ced8de;padding-top:9px;font-size:14px}
 summary{font-weight:650;cursor:pointer}
+h2{font-size:20px;margin:22px 0 6px}
+#region{overflow:auto}
+table{font-size:14px;border-collapse:collapse;width:100%;white-space:nowrap}
+th,td{text-align:right;padding:5px 10px;border-bottom:1px solid #e4e8eb}
+th{background:#eff6f5}
+td:nth-child(-n+2),th:nth-child(-n+2){text-align:left}
+tr.change td{border-top:2px solid #799194}
 </style></head>
 <body>
-<header><span>Figure 8D &nbsp; / &nbsp; This Study</span><span>Controlled study data &nbsp; · &nbsp; Offline copy</span></header>
+<header><span>Figure 8D–E &nbsp; / &nbsp; Blood and bone marrow</span><span>Controlled study data &nbsp; · &nbsp; Offline copy</span></header>
 <h1>CpG modification at blood cell markers</h1>
-<p>16 blood and marrow samples &nbsp; · &nbsp; 17 reference cell types &nbsp; · &nbsp; 140,278 distinct CpGs in 9,496 EB50 regions</p>
+<p>16 samples from This Study &nbsp; · &nbsp; 17 reference cell types &nbsp; · &nbsp; 140,278 distinct CpGs in 9,496 EB50 regions</p>
 <div class="controls">
 <label>Reference cell type<select id="state"></select></label>
 <label>Site order<select id="sort"><option value="ref">Reference contrast</option><option value="pos">Genomic position</option></select></label>
@@ -64,13 +72,27 @@ summary{font-weight:650;cursor:pointer}
 <p>Color represents the mean of measured CpG percentages. Each site contributes equally, regardless of depth. In the overview, adjacent sites share a pixel when necessary. At 200, 60 or 20 sites, each column is one CpG. Blue indicates measured low modification. Gray indicates no confident calls. The right column counts measured CpGs in the visible range.</p>
 <p>At a CpG, the percentage is the number of confident 5mC or 5hmC calls divided by all confident calls. The reference label describes the region. The cell producing a read is unknown.</p>
 </details>
+<h2>Autosomal CpGs by genomic feature</h2>
+<p>Each site contributes once to the seven categories in Figure 8E. The overlapping view also counts entire gene bodies, including CpGs that fall in regulatory regions. Those columns can overlap.</p>
+<div class="controls">
+<label>Cohort<select id="cohort"><option>This Study</option><option>GSE280090</option></select></label>
+<label>Categories<select id="scope"><option value="Partition">Figure 8E</option><option value="Overlap">Overlapping features</option></select></label>
+<label>Measurement<select id="metric">
+<option value="measured_cpg">Measured CpGs</option>
+<option value="share_measured_pct">Share of all measured CpGs (%)</option>
+<option value="modified_pct">Mean modification (%)</option>
+<option value="mean_5mc_pct">Mean 5mC (%)</option>
+<option value="mean_5hmc_pct">Mean 5hmC (%)</option>
+<option value="coverage_pct">Reference CpGs covered (%)</option></select></label>
+</div>
+<div id="region"><table aria-label="Genomic features by sample"></table></div>
 <script>
 const packed="__PAYLOAD__";
 const el=id=>document.getElementById(id);
 const canvas=el('map'), ctx=canvas.getContext('2d');
 const fmt=n=>n.toLocaleString('en-US'), gap=i=>i<3?0:i<9?6:12;
 const topY=i=>26+gap(i)+i*23;
-const offset=118, H=412;
+const offset=175, H=412;
 let data, rows, samples, width, step, start=0, length, cols;
 const ramp=[[36,61,128],[98,139,193],[179,212,223],[252,247,238],[247,189,139],[217,98,73],[139,22,59]];
 const pal=Array.from({length:101},(_,i)=>{
@@ -108,7 +130,7 @@ function draw(){
     const person=samples[i], y=topY(i);
     ctx.textAlign='left';ctx.font='600 13px system-ui';ctx.fillStyle=['#b74532','#425d98','#24844b'][i<3?0:i<9?1:2];
     ctx.fillText(person.diagnosis,5,y+15);
-    ctx.textAlign='right';ctx.fillStyle='#152731';ctx.fillText(person.unit,offset-9,y+15);
+    ctx.textAlign='right';ctx.fillStyle='#152731';ctx.fillText(person.sample,offset-9,y+15);
     let measured=0;
     for(let j=0;j<cols;j++){
       const [a,b]=range(j),[n,v]=summary(i,a,b);
@@ -137,12 +159,39 @@ function inspect(e){
   const [n,v]=summary(i,a,b), r=rows[a];
   const where=b===a+1?'chr'+r[0]+':'+fmt(r[1]+1):'Sites '+fmt(a+1)+'–'+fmt(b);
   const counts=b===a+1?r[2+2*i]+' of '+r[3+2*i]+' calls modified':n+' of '+(b-a)+' sites measured';
-  el('info').textContent=[samples[i].diagnosis,samples[i].unit,where,n?v.toFixed(1)+'% modified':'Unmeasured',n?counts:'No confident calls'].join('   ·   ');
+  el('info').textContent=[samples[i].diagnosis,samples[i].sample,where,n?v.toFixed(1)+'% modified':'Unmeasured',n?counts:'No confident calls'].join('   ·   ');
+}
+function showRegions(){
+  const publicOnly=el("cohort").value==="GSE280090", measure=el("metric").value;
+  const cohort=data.context.filter(r=>r.scope===el("scope").value && r.sample.startsWith("GSM")===publicOnly);
+  const order=publicOnly?Array.from(new Set(cohort.sort((a,b)=>b.diagnosis.localeCompare(a.diagnosis)).map(r=>r.sample))):samples.map(s=>s.sample);
+  const features=[...new Set(cohort.map(r=>r.feature))];
+  const table=document.querySelector("#region table");
+  table.replaceChildren();
+  function line(tag,values,change=false){
+    const tr=table.insertRow();
+    if(change)tr.className="change";
+    for(const value of values){
+      const cell=document.createElement(tag);
+      cell.textContent=value;tr.appendChild(cell);
+    }
+  }
+  line("th",["Sample","Group",...features]);
+  let last;
+  for(const name of order){
+    const subset=cohort.filter(r=>r.sample===name);
+    const group=publicOnly&&subset[0].diagnosis==="ALL"?"B-ALL":subset[0].diagnosis;
+    const values=features.map(f=>subset.find(r=>r.feature===f)[measure]);
+    line("td",[name,group,...values.map(v=>measure==="measured_cpg"?fmt(v):v.toFixed(2))],last!==group);
+    last=group;
+  }
 }
 async function initialize(){
   const blob=new Blob([Uint8Array.from(atob(packed),c=>c.charCodeAt(0))]);
   data=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).json();
   samples=data.samples;
+  for(const control of ["cohort","scope","metric"])el(control).onchange=showRegions;
+  showRegions();
   for(let state of Object.keys(data.sets))el('state').add(new Option(state.replace('Naive','Naïve'),state));
   el('state').value='Naive B cell';el('state').onchange=reset;el('sort').onchange=reset;
   el('width').onchange=()=>{start=0;draw()};
@@ -157,12 +206,20 @@ initialize().catch(e=>{el('info').textContent='Use a current browser with local 
 
 def build():
     regions, sites, units, modified, depth = inputs()
-    samples = pd.read_table(OUT / "marker_samples.tsv").sort_values("column")
+    samples = display_samples()
     ix = [units.index(unit) for unit in samples.unit]
     values = np.stack([modified[:, ix], depth[:, ix]], axis=2).reshape(len(sites), -1)
     values = np.column_stack((sites[["chrom", "start"]].to_numpy(), values))
     obj = dict(
-        samples=samples[["unit", "diagnosis"]].to_dict("records"),
+        samples=samples[["sample", "diagnosis"]].to_dict("records"),
+        context=pd.concat(
+            [
+                pd.read_table(OUT / name)
+                for name in ("genomic_context.tsv", "public_context.tsv")
+            ]
+        )
+        .drop(columns=["unit"])
+        .to_dict("records"),
         sets={name: values[keep].tolist() for name, keep in sets(regions, sites)},
     )
     data = json.dumps(obj, separators=(",", ":")).encode()

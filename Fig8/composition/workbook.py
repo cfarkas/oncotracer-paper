@@ -13,13 +13,29 @@ NOTES = {
         "D CpG signal",
         "Dot color gives the mean of per-CpG modification percentages. Diameter grows with log10(covered sites). A ring marks a top-three EB50 DNA share in that sample. The state describes the reference, not the cellular source of a read.",
     ),
-    "marker_bands": (
-        "D Heatmap",
-        "Each state has 12 bands of similar CpG count. Band 1 at the bottom has the lowest signed reference contrast. Gray indicates no confident calls. The mean over measured CpGs weights each site once.",
-    ),
     "marker_regions": (
         "D Marker regions",
         "GRCh38, 0-based, end exclusive. Reference contrast is the state percentage minus the mean for the other 16 states. The greatest absolute contrast assigns the state. A vertical bar joins tied states. Totals count shared positions once.",
+    ),
+    "genomic_context": (
+        "E Genomic features",
+        "Partition assigns each measured CpG once, in order of promoter, candidate enhancer, 5′ UTR, 3′ UTR, coding exon, intron, then other. Bars show share_measured_pct. Heatmap values average per-site 5mC plus 5hmC percentages. Overlap counts whole gene bodies and regulatory annotations separately. Those counts overlap.",
+    ),
+    "public_markers": (
+        "D GSE280090 markers",
+        "Each row is one public specimen at one EB50 marker set. Modified_pct averages the published 5mC and 5hmC fractions summed at each measured CpG. Cases labelled ALL in the public subset are B-ALL.",
+    ),
+    "public_context": (
+        "E GSE280090 features",
+        "Same definitions as E Genomic features, restricted to mapped GRCh38 CpGs. Public heatmap rows average the 25 AML and 11 B-ALL specimen percentages separately.",
+    ),
+    "context_global": (
+        "D-E Profile tests",
+        "Root mean square of the ALL minus AML differences (percentage points) across the seven non-overlapping categories or 17 EB50 marker sets. Permute diagnoses within cohort and specimen type. Benjamini–Hochberg q across nine profile tests.",
+    ),
+    "context_tests": (
+        "D-E Feature tests",
+        "ALL minus AML, percentage points. Modification is the mean per-site percentage. Location is the share of measured CpGs. Exact tests within cohort and material, q over 102 tests. Sensitivities adjust for log measured CpGs or assign mixed records to marrow (BM) or blood (PB).",
     ),
     "state_means": (
         "Predicted contributions",
@@ -120,10 +136,25 @@ def frames():
     assert set(NOTES) == {p.stem for p in BASE.glob("*.tsv")}
     for stem, (name, note) in NOTES.items():
         df = pd.read_table(BASE / (stem + ".tsv"))
+        if (stem.startswith("marker_") or stem == "genomic_context") and "unit" in df:
+            from genomic_context import display_samples
+
+            sample_info = display_samples().set_index("unit")
+            codes = df.unit.map(sample_info["sample"])
+            if "sample" not in df:
+                df.insert(1, "sample", codes)
+            assert df["sample"].eq(codes).all()
+            df = df.sort_values(
+                "unit", key=lambda units: units.map(sample_info.column), kind="stable"
+            ).drop(columns="unit")
+        if stem in {"public_context", "public_markers"}:
+            df = df.drop(columns="unit")
         yield name, note, df
         if stem == "contrasts":
             h = df.query("scenario=='Binding regions' and factor=='EBF1'").pivot(
                 index="study", columns="contrast", values="estimate"
             )
             h["Expected"] = h.Observed - h.Residual
-            yield "EBF1 components", "ALL minus AML within specimen types (B-ALL in GSE280090). Percentage points. Subtract the prediction from the measured difference to obtain the residual.", h[["Observed", "Expected", "Residual"]].reset_index()
+            yield "EBF1 components", "ALL minus AML within specimen types (B-ALL in GSE280090). Percentage points. Subtract the prediction from the measured difference to obtain the residual.", h[
+                ["Observed", "Expected", "Residual"]
+            ].reset_index()

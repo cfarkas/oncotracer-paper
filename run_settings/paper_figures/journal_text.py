@@ -183,9 +183,9 @@ ALT = {
         "EB50 predicts the difference in CpG modification between reference factor sites and nearby DNA. "
         "The EBF1 B-ALL minus AML difference is −3.78 percentage points. The mixture predicts −2.05, leaving a residual of −1.73. "
         "Both heatmaps order participants by AML, ALL and control status, with tracks for diagnosis and source. "
-        "Violins compare eight factors. The final heatmap groups 140,278 CpGs in EB50 marker regions by "
-        "reference cell type across 16 study samples. Dot color shows mean modification and size shows "
-        "the number of covered CpGs. Rings mark each participant’s three largest EB50 DNA fractions."
+        "Violins compare eight factors. A dot plot groups 140,278 marker CpGs by 17 reference cell types in 16 study profiles. "
+        "Rings mark each sample’s three largest EB50 fractions. Modification at naïve and memory B-cell markers is lower in ALL. "
+        "Stacked bars locate measured CpGs. The heatmap shows average modification within each feature in study samples and public groups."
     ),
     7: (
         "Five-CpG patterns on single reads illustrate two of six candidate regions. A scatterplot compares "

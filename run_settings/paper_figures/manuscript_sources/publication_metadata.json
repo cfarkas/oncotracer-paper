@@ -13,6 +13,40 @@
     "url": "https://github.com/cfarkas/oncotracer/releases/tag/v7.0.0",
     "year": 2026
   },
+  "Moore26": {
+    "authors": [
+      "Moore JE",
+      "Pratt HE",
+      "Fan K",
+      "Phalke N",
+      "Fisher J",
+      "Elhajjajy SI",
+      "Andrews G"
+    ],
+    "doi": "10.1038/s41586-025-09909-9",
+    "journal": "Nature",
+    "title": "An expanded registry of candidate cis-regulatory elements",
+    "type": "article",
+    "year": 2026
+  },
+  "OLeary16": {
+    "authors": [
+      "O'Leary NA",
+      "Wright MW",
+      "Brister JR",
+      "Ciufo S",
+      "Haddad D",
+      "McVeigh R",
+      "Rajput B"
+    ],
+    "doi": "10.1093/nar/gkv1189",
+    "journal": "Nucleic Acids Res",
+    "pages": "D733-D745",
+    "title": "Reference sequence (RefSeq) database at NCBI: current status, taxonomic expansion, and functional annotation",
+    "type": "article",
+    "volume": "44",
+    "year": 2016
+  },
   "cohort-v1": {
     "journal": "Zenodo",
     "authors": [

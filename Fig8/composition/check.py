@@ -109,12 +109,12 @@ def verify_states():
 
 
 def verify_cpg():
-    """Check every band, dot and top-three ring against the position table and EB50."""
-    from marker_cpg import inputs, BANDS
+    """Check every dot and top-three ring against the position table and EB50."""
+    from marker_cpg import inputs
 
     regions, sites, units, m, n = inputs()
     coverage, fractions = read("marker_samples"), read("state_contributions")
-    dots, bands = read("marker_signal"), read("marker_bands")
+    dots = read("marker_signal")
     assert len(sites) == 140278 and len(regions) == 9496
     assert sites.start.ge(0).all() and (sites.start % 1000 < 999).all()
     assert not sites.duplicated(["chrom", "start"]).any()
@@ -147,16 +147,12 @@ def verify_cpg():
     assert ((n > 0).sum(), n.sum()) == (438825, 675086)
     x = np.divide(m * 100.0, n, out=np.full(n.shape, np.nan), where=n > 0)
     close(check.modified_pct, np.nanmean(x, axis=0))
-    assert len(dots) == 16 * 17 and len(bands) == len(dots) * BANDS
+    assert len(dots) == 16 * 17
     assert np.array_equal(dots.groupby("unit").top_three.sum(), np.full(16, 3))
-    assert not bands.duplicated(["band", "unit", "state"]).any()
+    assert not dots.duplicated(["unit", "state"]).any()
     assert set(dots.state) == set(read("states").state)
-    assert set(bands.state) == set(dots.state)
-    for source in (dots, bands):
-        assert source.column.eq(
-            source.unit.map(coverage.set_index("unit").column)
-        ).all()
-        assert source.diagnosis.eq(source.unit.map(check.diagnosis)).all()
+    assert dots.column.eq(dots.unit.map(coverage.set_index("unit").column)).all()
+    assert dots.diagnosis.eq(dots.unit.map(check.diagnosis)).all()
     raw = fractions.drop_duplicates(["unit", "state"]).pivot(
         index="unit", columns="state", values="fraction"
     )
@@ -174,22 +170,122 @@ def verify_cpg():
         assert means.sites.eq(len(ix)).all()
         close(means.covered, (n[ix] > 0).sum(0))
         close(means.modified_pct, np.nanmean(x[ix], axis=0))
-        parts = bands[bands.state == state].set_index(["band", "unit"])
-        for j, subset in enumerate(np.array_split(ix, BANDS), 1):
-            part = parts.loc[j].loc[units]
-            assert part.sites.eq(len(subset)).all()
-            count = (n[subset] > 0).sum(0)
-            close(part.covered, count)
-            assert np.array_equal(part.modified_pct.isna(), count == 0)
-            close(
-                part.modified_pct.fillna(0),
-                np.nansum(x[subset], axis=0) / np.maximum(1, count),
+    print("Verified 140,278 CpGs, 272 dots and 48 EB50 rings.")
+
+
+def verify_context():
+    """The seven exclusive categories must partition every genome-wide count."""
+    from genomic_context import CONTEXT, display_samples
+
+    local = display_samples().set_index("unit")
+    samples = read("coverage").set_index("unit")
+    full = pd.concat(
+        [read("genomic_context"), read("public_context")], ignore_index=True
+    )
+    assert set(full.unit) == set(samples.index) and full["sample"].nunique() == 52
+    codes = full.groupby("unit")["sample"].first()
+    assert codes.loc[local.index].equals(local["sample"])
+    assert codes.drop(local.index).str.fullmatch(r"GSM\d+").all()
+    assert full.groupby("unit")["sample"].nunique().eq(1).all()
+    assert full.groupby("unit").diagnosis.nunique().eq(1).all()
+    assert full.diagnosis.eq(full.unit.map(samples.diagnosis)).all()
+    assert (
+        len(full) == 52 * 17 and not full.duplicated(["unit", "feature", "scope"]).any()
+    )
+    assert (full.measured_cpg > 0).all() and (
+        full.measured_cpg <= full.reference_cpg
+    ).all()
+    assert (full.calls_5mc + full.calls_5hmc <= full.calls).all()
+    assert full.modified_pct.between(0, 100).all()
+    close(full.modified_pct, full.mean_5mc_pct + full.mean_5hmc_pct)
+    close(full.coverage_pct, 100 * full.measured_cpg / full.reference_cpg)
+    p = full.query("scope=='Partition'")
+    assert len(p) == 52 * 7 and set(p.feature) == set(CONTEXT)
+    totals = p.groupby("unit").sum(numeric_only=True)
+    close(totals.share_measured_pct, 100)
+    close(totals.reference_share_pct, 100)
+    assert totals.reference_cpg.eq(27660298).all()
+    close(
+        full.share_measured_pct,
+        100 * full.measured_cpg / full.unit.map(totals.measured_cpg),
+    )
+    raw = full.query("scope=='Overlap'").set_index(["unit", "feature"])
+    for t in p.itertuples():
+        all_hits = raw.loc[t.unit, t.feature]
+        assert (
+            t.measured_cpg <= all_hits.measured_cpg
+            and t.reference_cpg <= all_hits.reference_cpg
+        )
+    assert len(raw) == 52 * 10
+    close(
+        full.reference_share_pct,
+        100 * full.reference_cpg / totals.reference_cpg.iloc[0],
+    )
+    assert full.groupby(["scope", "feature"]).reference_cpg.nunique().eq(1).all()
+    assert (full.measured_cpg <= full.calls).all()
+    genes = raw.xs("Gene body", level="feature")
+    parts = ["5′ UTR", "Coding exon", "Intron", "3′ UTR"]
+    body = p[p.feature.isin(parts)].groupby("unit").measured_cpg.sum()
+    assert body.le(genes.measured_cpg.reindex(body.index)).all()
+    print("Verified 364 genomic partitions and 520 overlapping measurements.")
+    public = read("public_markers")
+    assert len(public) == 36 * 17 and public["sample"].eq(public.unit.map(codes)).all()
+    signal = pd.concat([read("marker_signal"), public])
+    assert (
+        signal.covered.between(1, signal.sites).all()
+        and signal.groupby("state").sites.nunique().eq(1).all()
+    )
+    profile = read("context_global")
+    tests = read("context_tests")
+    for t, n in [(profile, 9), (tests, 102)]:
+        assert len(t) == n and t.p.between(0, 1).all()
+        close(t.q, adjust(t.p.to_numpy()))
+    # Recompute all effect sizes from within-material group means.
+    markers = signal.pivot(index="unit", columns="state", values="modified_pct")
+    frame = pd.concat([p, genes.reset_index().assign(feature="Gene body")])
+    mod, loc = [
+        frame.pivot(index="unit", columns="feature", values=k)
+        for k in ("modified_pct", "share_measured_pct")
+    ]
+    mod["All autosomes"] = (
+        (p.modified_pct * p.share_measured_pct / 100).groupby(p.unit).sum()
+    )
+    eligible = samples.query("diagnosis!='Control' and tissue!='Mixed'")
+    for cohort, subset in tests.groupby("study"):
+        meta = eligible if cohort == "Combined" else eligible[eligible.study == cohort]
+        assert (subset.n_all == meta.diagnosis.eq("ALL").sum()).all()
+        assert (subset.n_aml == meta.diagnosis.eq("AML").sum()).all()
+        for endpoint, block in [
+            ("Modification", mod),
+            ("Location", loc),
+            ("EB50 markers", markers),
+        ]:
+            effects, weights = [], []
+            for _, people in meta.groupby(["study", "tissue"]):
+                a = block.loc[people[people.diagnosis == "ALL"].index]
+                b = block.loc[people[people.diagnosis == "AML"].index]
+                effects.append(a.mean() - b.mean())
+                weights.append(len(a) * len(b) / len(people))
+            net = np.average(effects, weights=weights, axis=0)
+            result = subset[subset.endpoint == endpoint].set_index("feature")
+            close(result.loc[block.columns, "all_minus_aml_pp"], net)
+            keep = (
+                block.columns.isin(CONTEXT)
+                if endpoint != "EB50 markers"
+                else np.ones(17, bool)
             )
-    print("Verified 140,278 CpGs, 3,264 bands, 272 dots and 48 EB50 rings.")
+            entry = profile[
+                (profile.study == cohort) & (profile.endpoint == endpoint)
+            ].iloc[0]
+            close(entry.rms_pp, np.sqrt(np.mean(net[keep] ** 2)))
+    print(
+        "Checked 102 within-material estimates, nine profile statistics and both FDR families."
+    )
 
 
 def verify():
     verify_cpg()
+    verify_context()
     verify_states()
     design = read("design").iloc[0]
     assert (design.marker_union, design.eligible_bins, design.binding_bins) == (

@@ -24,7 +24,11 @@ def main():
     worked = pd.DataFrame(
         [
             ("Measured", "Reads at factor sites minus nearby DNA", measured),
-            ("Expected", "Prediction using EB50 and normal references", measured - residual),
+            (
+                "Expected",
+                "Prediction using EB50 and normal references",
+                measured - residual,
+            ),
             ("Residual", "Measured minus expected", residual),
         ],
         columns=["Quantity", "How it is calculated", "B-ALL minus AML (pp)"],
@@ -36,8 +40,8 @@ def main():
             worked,
         ),
         (
-            "B-C Figure tests",
-            "One row per annotation. Panel C repeats eight residual contrasts from B. The correction includes both endpoints for all 147 eligible factors.",
+            "B-D Figure tests",
+            "One row per significant annotation. C repeats eight residual contrasts from B (294 tests). D uses a separate correction over 102 comparisons. See D-E Feature tests for all estimates.",
             tests,
         ),
         (

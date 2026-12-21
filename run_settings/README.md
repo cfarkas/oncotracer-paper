@@ -21,7 +21,8 @@ Subtract modification in nearby DNA from modification at the factor sites. Do th
 | A | The EBF1 example uses the same covered regions for both calculations. |
 | B | The top strips mark diagnosis and study. A pale square is near the mean for that factor in that study. |
 | C | The values here are uncentered. Zero means the reads agree with the prediction. |
-| D | Each row groups CpGs by a reference cell type. The color shows mean modification. Larger dots indicate more measured CpGs. Rings mark each sample’s three largest EB50 estimates. Panel D uses only our study cohort. |
+| D | Each row groups CpGs by a reference cell type. The color shows mean modification. Larger dots indicate more measured CpGs. Rings mark each sample’s three largest EB50 estimates. The table compares acute lymphoblastic and acute myeloid leukemia in each cohort and jointly. |
+| E | Each bar shows the fraction of measured CpGs in different genomic features. The heatmap shows average modification within each feature. Public rows average the samples in each group. |
 
 Each state contributes its estimated DNA fraction times its reference difference. Those contributions sum to the expected value. The residual stays at sample level. A large contribution can simply reflect a common cell type. [Change the mixture in the interactive guide](https://cfarkas.github.io/oncotracer/cohort/#measured-expected-and-residual).
 
@@ -29,14 +30,16 @@ Each state contributes its estimated DNA fraction times its reference difference
 
 Run the commands below from the prepared study folder. This folder includes the approved sequencing files, clinical tables, images, reference data and analysis environments. The study team keeps these files separately.
 
-To generate panel D, use the EB50 reference, the Figure 5 CpG calls and the study results from panels A–C. The reference labels group the marker regions. They cannot identify which cell produced an individual read.
+To generate D and E, use the EB50 reference, the Figure 5 CpG calls and RefSeq annotation, the Figure 7 public count files and the results from A–C. The script checks the GRCh38 annotation files and downloads the [ENCODE candidate enhancer registry](https://screen.wenglab.org/downloads) if needed. The reference labels group the marker regions. They cannot identify which cell produced an individual read.
 
 ```bash
 Fig4/env/bin/python Fig8/composition/marker_cpg.py
+Fig4/env/bin/python Fig8/composition/genomic_context.py
+Fig4/env/bin/python Fig8/composition/context_contrasts.py
 bash Fig8/make_figure8.sh
 ```
 
-Open `Fig8/Figure_8_CpGs.html` locally to select a cell type and inspect individual CpGs. The [checks](../Fig8/composition/check.py) verify the bands, dots and rings against the measurements. Keep this viewer and the site counts with the study data.
+Open `Fig8/Figure_8_CpGs.html` locally to inspect marker sites or explore the genomic features in each sample. The [checks](../Fig8/composition/check.py) verify the dots, rings, feature totals and leukemia comparisons. Keep this viewer and the site counts with the study data.
 
 To redraw one figure, use its folder name. Omit the name to redraw all figures.
 
