@@ -1,4 +1,4 @@
-"""Write an offline, controlled-access view of Figure 8D sites and Figure 8E profiles."""
+"""Write an offline, controlled-access view of Figure 8D sites and supporting genomic profiles."""
 
 import base64
 import gzip
@@ -16,7 +16,7 @@ PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
-<title>Figure 8D–E | CpG modification</title>
+<title>Figure 8D | CpG modification</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0 auto;padding:24px 3vw;max-width:1550px;font:15px/1.45 system-ui,sans-serif;color:#182833;font-variant-numeric:tabular-nums}
@@ -54,7 +54,7 @@ td:nth-child(-n+2),th:nth-child(-n+2){text-align:left}
 tr.change td{border-top:2px solid #799194}
 </style></head>
 <body>
-<header><span>Figure 8D–E &nbsp; / &nbsp; Blood and bone marrow</span><span>Controlled study data &nbsp; · &nbsp; Offline copy</span></header>
+<header><span>Figure 8D &nbsp; / &nbsp; Blood and bone marrow</span><span>Controlled study data &nbsp; · &nbsp; Offline copy</span></header>
 <h1>CpG modification at blood cell markers</h1>
 <p>16 samples from This Study &nbsp; · &nbsp; 17 reference cell types &nbsp; · &nbsp; 140,278 distinct CpGs in 9,496 EB50 regions</p>
 <div class="controls">
@@ -73,10 +73,10 @@ tr.change td{border-top:2px solid #799194}
 <p>At a CpG, the percentage is the number of confident 5mC or 5hmC calls divided by all confident calls. The reference label describes the region. The cell producing a read is unknown.</p>
 </details>
 <h2>Autosomal CpGs by genomic feature</h2>
-<p>Each site contributes once to the seven categories in Figure 8E. The overlapping view also counts entire gene bodies, including CpGs that fall in regulatory regions. Those columns can overlap.</p>
+<p>Each site contributes once to the seven genomic categories. The overlapping view also counts entire gene bodies, including CpGs that fall in regulatory regions. Those columns can overlap.</p>
 <div class="controls">
 <label>Cohort<select id="cohort"><option>This Study</option><option>GSE280090</option></select></label>
-<label>Categories<select id="scope"><option value="Partition">Figure 8E</option><option value="Overlap">Overlapping features</option></select></label>
+<label>Categories<select id="scope"><option value="Partition">Exclusive features</option><option value="Overlap">Overlapping features</option></select></label>
 <label>Measurement<select id="metric">
 <option value="measured_cpg">Measured CpGs</option>
 <option value="share_measured_pct">Share of all measured CpGs (%)</option>

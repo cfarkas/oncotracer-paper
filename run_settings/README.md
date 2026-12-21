@@ -22,7 +22,7 @@ Subtract modification in nearby DNA from modification at the factor sites. Do th
 | B | The top strips mark diagnosis and study. A pale square is near the mean for that factor in that study. |
 | C | The values here are uncentered. Zero means the reads agree with the prediction. |
 | D | Each row groups CpGs by a reference cell type. The color shows mean modification. Larger dots indicate more measured CpGs. Rings mark each sample’s three largest EB50 estimates. The table compares acute lymphoblastic and acute myeloid leukemia in each cohort and jointly. |
-| E | Each bar shows the fraction of measured CpGs in different genomic features. The heatmap shows average modification within each feature. Public rows average the samples in each group. |
+| E | Each sample gives the network 17 percentages, one for each dot color in its column. Curves track training and validation loss in the public data. The separate study plot shows one mean score per case and the range across five fits. |
 
 Each state contributes its estimated DNA fraction times its reference difference. Those contributions sum to the expected value. The residual stays at sample level. A large contribution can simply reflect a common cell type. [Change the mixture in the interactive guide](https://cfarkas.github.io/oncotracer/cohort/#measured-expected-and-residual).
 
@@ -30,16 +30,34 @@ Each state contributes its estimated DNA fraction times its reference difference
 
 Run the commands below from the prepared study folder. This folder includes the approved sequencing files, clinical tables, images, reference data and analysis environments. The study team keeps these files separately.
 
-To generate D and E, use the EB50 reference, the Figure 5 CpG calls and RefSeq annotation, the Figure 7 public count files and the results from A–C. The script checks the GRCh38 annotation files and downloads the [ENCODE candidate enhancer registry](https://screen.wenglab.org/downloads) if needed. The reference labels group the marker regions. They cannot identify which cell produced an individual read.
+To generate D and E, use the EB50 reference, the Figure 5 CpG calls and read cache, RefSeq annotation, the Figure 7 public count files and the results from A–C. The script checks the GRCh38 annotation files and downloads the [ENCODE candidate enhancer registry](https://screen.wenglab.org/downloads) if needed. The reference labels group the marker regions. They cannot identify which cell produced an individual read.
 
 ```bash
 Fig4/env/bin/python Fig8/composition/marker_cpg.py
 Fig4/env/bin/python Fig8/composition/genomic_context.py
 Fig4/env/bin/python Fig8/composition/context_contrasts.py
+Fig4/env/bin/python Fig8/composition/linked_cpg.py
+Fig4/env/bin/python Fig8/composition/subtype.py
+Fig4/env/bin/python Fig8/composition/explain_subtype.py
+Fig4/env/bin/python Fig8/composition/subtype_sensitivity.py
 bash Fig8/make_figure8.sh
 ```
 
-Open `Fig8/Figure_8_CpGs.html` locally to inspect marker sites or explore the genomic features in each sample. The [checks](../Fig8/composition/check.py) verify the dots, rings, feature totals and leukemia comparisons. Keep this viewer and the site counts with the study data.
+The [network](../Fig8/composition/subtype.py) trains on 25 AML and 11 B-lineage ALL profiles from GSE280090. We reserved each public profile once for validation, then fitted all 36 to score nine study cases. The seven controls appear in the marker plot only. The remaining tests compare missing CpGs and [same-read CpG pairs](../Fig8/composition/linked_cpg.py). Only the study reads preserve the pairs, so we evaluated them separately by holding out one study case at a time.
+
+Open the Figure 8 workbook for predictions, training curves and the effect of omitting each marker set. The E SHAP sheet gives 17 signed contributions per case. Add them to the baseline once to recover the ALL score. These values describe the fitted model. They cannot establish which cells carry a mutation. The [checks](../Fig8/composition/check.py) verify the plotted values and score reconstruction. Keep the workbook, site counts and `Fig8/Figure_8_CpGs.html` with the study data.
+
+## Score a marker table
+
+After the study run, the public training fit is in `Fig8/work/subtype/network.npz`. The repository contains the code to make the weights. Use a tab-separated table with columns `sample`, `state` and `modified_pct`. Give all 17 EB50 marker sets for each known leukemia case. Use the mean modification percentage across measured CpGs on a 0–100 scale, as in D. With NumPy and pandas installed, run
+
+```bash
+python3 Fig8/composition/score_subtype.py markers.tsv > scores.tsv
+```
+
+Scores of 0.5 or above select ALL. Lower scores select AML. Scores do not measure clinical risk. This research classifier cannot distinguish leukemia from healthy blood.
+
+## Redraw a figure
 
 To redraw one figure, use its folder name. Omit the name to redraw all figures.
 

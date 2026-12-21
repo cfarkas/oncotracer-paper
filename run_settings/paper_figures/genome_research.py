@@ -89,7 +89,7 @@ class GenomeResearch(Article):
                 p.add_run(" " + str(v["volume"])).bold = True
                 if v.get("pages"):
                     p.add_run(": " + str(v["pages"]).replace("-", "–"))
-            p.add_run(". doi:" + v["doi"])
+            p.add_run(". doi:" + v["doi"] if "doi" in v else ". " + v["url"])
 
     def caption(self, number):
         title, body = legend(number, True)

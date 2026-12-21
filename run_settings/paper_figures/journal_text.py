@@ -185,7 +185,7 @@ ALT = {
         "Both heatmaps order participants by AML, ALL and control status, with tracks for diagnosis and source. "
         "Violins compare eight factors. A dot plot groups 140,278 marker CpGs by 17 reference cell types in 16 study profiles. "
         "Rings mark each sample’s three largest EB50 fractions. Modification at naïve and memory B-cell markers is lower in ALL. "
-        "Stacked bars locate measured CpGs. The heatmap shows average modification within each feature in study samples and public groups."
+        "A network uses these 17 percentages. Loss curves show public training and held-out performance. It classified 34 of 36 public profiles and all nine study cases correctly."
     ),
     7: (
         "Five-CpG patterns on single reads illustrate two of six candidate regions. A scatterplot compares "

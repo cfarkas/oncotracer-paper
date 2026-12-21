@@ -103,7 +103,7 @@ def figure_tests():
             t.p,
             t.q,
             len(regions),
-            "D-E Feature tests",
+            "D Feature tests",
         )
     out = pd.DataFrame(rows).sort_values("panel", kind="stable")
     assert out.panel.value_counts().to_dict() == dict(B=35, C=8, D=4)

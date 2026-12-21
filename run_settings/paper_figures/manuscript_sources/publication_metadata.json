@@ -13,6 +13,18 @@
     "url": "https://github.com/cfarkas/oncotracer/releases/tag/v7.0.0",
     "year": 2026
   },
+  "Lundberg17": {
+    "authors": [
+      "Lundberg SM",
+      "Lee SI"
+    ],
+    "journal": "Adv Neural Inf Process Syst",
+    "title": "A unified approach to interpreting model predictions",
+    "type": "article",
+    "url": "https://papers.nips.cc/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html",
+    "volume": "30",
+    "year": 2017
+  },
   "Moore26": {
     "authors": [
       "Moore JE",

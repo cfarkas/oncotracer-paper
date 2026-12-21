@@ -42,7 +42,7 @@ def export(BASE, stem, expected):
                 B=["This Study", "GSE280090", "MEF2B", "PAX5", "Diagnosis", "Study", "AML (28)", "ALL (17)", "Ctrl (7)"],
                 C=["This Study", "GSE280090", "MEF2B", "PAX5"],
                 D=["This Study", "Neutrophil", "Monocyte", "CpGs measured", "Top 3 EB50 shares", "GSE280090", "Combined"],
-                E=["Autosomal CpGs","Promoter","Enhancer","Gene body","Mean modification", "GSE280090", "Overall q"],
+                E=["17 inputs", "8 units", "4 units", "Study predictions", "Training epoch", "ALL score", "Macro F1", "GSE280090", "95% CI"],
             )
             assert not re.search(r"\bns\b", page.get_text())
         else:
@@ -62,8 +62,9 @@ def export(BASE, stem, expected):
             if stem == "Figure_8" and panel in "DE":
                 import csv
                 with (BASE / "composition/results/genomic_context.tsv").open() as table:
-                    names = {r["sample"] for r in csv.DictReader(table, delimiter="\t")}
-                assert len(names) == 16 and all(n in panel_text for n in names), panel
+                    names = {r["sample"] for r in csv.DictReader(table, delimiter="\t")
+                             if panel == "D" or r["diagnosis"] != "Control"}
+                assert len(names) == (16 if panel == "D" else 9) and all(n in panel_text for n in names), panel
                 assert not re.search(r"\bL\d+\b", panel_text), panel
             if stem == "Figure_8" and panel == "C":
                 assert "0 = measured matches expected" not in panel_text

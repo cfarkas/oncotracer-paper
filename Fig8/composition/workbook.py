@@ -17,24 +17,60 @@ NOTES = {
         "D Marker regions",
         "GRCh38, 0-based, end exclusive. Reference contrast is the state percentage minus the mean for the other 16 states. The greatest absolute contrast assigns the state. A vertical bar joins tied states. Totals count shared positions once.",
     ),
+    "subtype_metrics": (
+        "E Performance",
+        "ALL is positive. Public CV holds out one public fold at a time. Study transfer uses the full public fit. Linked pairs were tested separately by study leave-one-out. Exact binomial accuracy intervals apply only to transfer.",
+    ),
+    "subtype_predictions": (
+        "E Predictions",
+        "Scores ≥0.5 indicate ALL. Public ALL is B-ALL. Folds 1–5 hold out GSE280090 profiles. Fold 6 applies the public fit to all nine cases. Local leave-one-out has separate folds. Scores do not quantify diagnostic risk.",
+    ),
+    "subtype_curves": (
+        "E Learning curves",
+        "Epoch 0 precedes training. Each fold uses its own training means and scales. At each epoch the class-balanced log loss uses the mean score from five starts. Figure 8E shows the mean and one standard deviation over folds.",
+    ),
+    "subtype_starts": (
+        "E Network starts",
+        "Five public fits with independent fixed seeds, evaluated in the study cases. The symbol in panel E is the mean ALL score. Horizontal lines span the five scores.",
+    ),
+    "subtype_shap": (
+        "E SHAP",
+        "Positive contributions raise the ALL score and negative contributions lower it. Add the 17 contributions to the public background mean once per sample. Computed across all 131,072 feature subsets with each of 36 public profiles as background.",
+    ),
+    "subtype_omissions": (
+        "E Omit one set",
+        "Scores after refitting the model without each of the 17 marker sets in turn. Compare omitted_score with full_score on the same held-out specimen. Shared information can remain in other inputs.",
+    ),
+    "linked_cpg": (
+        "E Linked pairs",
+        "Adjacent reference CpGs in one marker region on the same study molecule. Both and neither count concordant pairs. Discordant denotes one modified call. A molecule can contribute multiple pairs. No public read linkage was assumed.",
+    ),
+    "subtype_permutations": (
+        "E Label checks",
+        "Fraction of assignments matching or exceeding observed balanced accuracy. Public network predictions stay fixed. Refit local ridge models for each allocation. Material includes blood, marrow and mixed records. These are exploratory checks.",
+    ),
+    "subtype_thinning": (
+        "E Read thinning",
+        "Each draw retains whole molecules with the indicated probability. An unmeasured set receives the public mean. The 5th, 50th and 95th percentiles describe repeated draws of the same sample, not independent cases.",
+    ),
     "genomic_context": (
-        "E Genomic features",
-        "Partition assigns each measured CpG once, in order of promoter, candidate enhancer, 5′ UTR, 3′ UTR, coding exon, intron, then other. Bars show share_measured_pct. Heatmap values average per-site 5mC plus 5hmC percentages. Overlap counts whole gene bodies and regulatory annotations separately. Those counts overlap.",
+        "Study genomic features",
+        "Partition assigns each measured CpG once, in order of promoter, candidate enhancer, 5′ UTR, 3′ UTR, coding exon, intron, then other. Share_measured_pct gives the fraction of measured sites. Modified_pct is mean 5mC plus 5hmC per site. Overlap counts whole gene bodies and regulatory annotations separately. Those counts overlap.",
     ),
     "public_markers": (
         "D GSE280090 markers",
         "Each row is one public specimen at one EB50 marker set. Modified_pct averages the published 5mC and 5hmC fractions summed at each measured CpG. Cases labelled ALL in the public subset are B-ALL.",
     ),
     "public_context": (
-        "E GSE280090 features",
-        "Same definitions as E Genomic features, restricted to mapped GRCh38 CpGs. Public heatmap rows average the 25 AML and 11 B-ALL specimen percentages separately.",
+        "GSE280090 genomic features",
+        "Same definitions as Study genomic features, restricted to GSE280090 counts mapped to GRCh38. These genomic annotations are supporting analyses.",
     ),
     "context_global": (
-        "D-E Profile tests",
+        "D Profile tests",
         "Root mean square of the ALL minus AML differences (percentage points) across the seven non-overlapping categories or 17 EB50 marker sets. Permute diagnoses within cohort and specimen type. Benjamini–Hochberg q across nine profile tests.",
     ),
     "context_tests": (
-        "D-E Feature tests",
+        "D Feature tests",
         "ALL minus AML, percentage points. Modification is the mean per-site percentage. Location is the share of measured CpGs. Exact tests within cohort and material, q over 102 tests. Sensitivities adjust for log measured CpGs or assign mixed records to marrow (BM) or blood (PB).",
     ),
     "state_means": (

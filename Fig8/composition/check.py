@@ -283,7 +283,108 @@ def verify_context():
     )
 
 
+def verify_subtype():
+    """Verify predictions, loss curves, paired counts and additive explanations."""
+    from genomic_context import display_samples
+    from scipy.stats import binomtest, rankdata
+
+    people = display_samples().query("diagnosis!='Control'")
+    targets = people.set_index("sample").diagnosis
+    public = read("public_markers").groupby("sample").unit.first()
+    groups = read("coverage").set_index("unit")
+    targets = pd.concat([targets, public.map(groups.diagnosis)])
+    assert targets.index.is_unique and len(targets) == 45
+    pred = read("subtype_predictions")
+    metrics = read("subtype_metrics").set_index(["evaluation", "model"])
+    assert len(pred) == 252 and len(metrics) == 13 and metrics.index.is_unique
+    assert pred.diagnosis.eq(pred["sample"].map(targets)).all()
+    assert pred.score.between(0, 1).all()
+    assert pred.call.eq(np.where(pred.score >= 0.5, "ALL", "AML")).all()
+    for key, table in pred.groupby(["evaluation", "model"]):
+        expected = set(public.index if key[0] == "Public CV" else people["sample"])
+        assert set(table["sample"]) == expected and table["sample"].is_unique
+        y = table.diagnosis.eq("ALL")
+        call = table.call.eq("ALL")
+        tp, tn = (call & y).sum(), (~call & ~y).sum()
+        m = metrics.loc[key]
+        assert (m.n, m.correct) == (len(y), tp + tn)
+        close(m.accuracy, (tp + tn) / len(y))
+        close(m.balanced_accuracy, 0.5 * (tp / y.sum() + tn / (~y).sum()))
+        close(
+            m.macro_f1, tp / (y.sum() + call.sum()) + tn / ((~y).sum() + (~call).sum())
+        )
+        auc = (rankdata(table.score)[y].sum() - y.sum() * (y.sum() + 1) / 2) / (
+            y.sum() * (~y).sum()
+        )
+        close(auc, m.roc_auc)
+        if key[0] == "Study transfer":
+            close([m.ci_low, m.ci_high], binomtest(tp + tn, len(y)).proportion_ci())
+    curve = read("subtype_curves")
+    assert len(curve) == 205 and set(curve.epoch) == set(range(41))
+    cv = pred.query("evaluation=='Public CV' and model=='Network'")
+    for k, path in curve.groupby("fold"):
+        t = cv[cv.fold == k]
+        y = t.diagnosis.eq("ALL")
+        assert set(t.diagnosis) == {"AML", "ALL"} and path.epoch.is_unique
+        assert path.n_held_out.eq(len(t)).all() and path.n_fit.eq(36 - len(t)).all()
+        close(
+            path[path.epoch == 40].held_out.iloc[0],
+            -0.5 * (np.log(t.score[y]).mean() + np.log1p(-t.score[~y]).mean()),
+        )
+    transfer = pred.query(
+        "evaluation=='Study transfer' and model=='Network'"
+    ).set_index("sample")
+    assert list(transfer.index) == people["sample"].tolist()
+    starts = read("subtype_starts").set_index("sample").loc[transfer.index]
+    assert starts.shape == (9, 5)
+    close(starts.mean(axis=1), transfer.score)
+    signals = (
+        read("marker_signal")
+        .pivot(index="unit", columns="state", values="modified_pct")
+        .loc[people.unit]
+    )
+    signals.index = transfer.index
+    shap = read("subtype_shap")
+    assert shap.baseline.nunique() == 1 and len(shap) == 9 * 17
+    close(
+        shap.pivot(index="sample", columns="state", values="modified_pct").loc[
+            signals.index
+        ],
+        signals,
+    )
+    close(
+        shap.groupby("sample").shap_all_score.sum().loc[signals.index]
+        + shap.baseline.iloc[0],
+        transfer.score,
+    )
+    close(shap.all_score, shap["sample"].map(transfer.score))
+    pairs = read("linked_cpg")
+    assert len(pairs) == 9 * 17 and set(pairs["sample"]) == set(transfer.index)
+    assert pairs.pairs.ge(pairs.molecules).all() and pairs.molecules.gt(0).all()
+    assert pairs.pairs.eq(pairs.both + pairs.neither + pairs.discordant).all()
+    close(pairs.both_pct, 100 * pairs.both / pairs.pairs)
+    close(pairs.discordant_pct, 100 * pairs.discordant / pairs.pairs)
+    omissions = read("subtype_omissions")
+    assert (
+        len(omissions) == 45 * 17
+        and omissions.groupby("sample").omitted.nunique().eq(17).all()
+    )
+    null = read("subtype_permutations")
+    assert len(null) == 8 and set(null.assignments) == {9, 84}
+    close(null.tail_fraction, null.at_least_observed / null.assignments)
+    depth = read("subtype_thinning")
+    assert len(depth) == 36 and depth.correct.between(0, depth.draws).all()
+    close(
+        depth[depth.fraction == 1].set_index("sample").score_median.loc[transfer.index],
+        transfer.score,
+    )
+    print(
+        "Verified 252 held-out scores, 205 curve points, 153 SHAP values and 153 paired-CpG summaries."
+    )
+
+
 def verify():
+    verify_subtype()
     verify_cpg()
     verify_context()
     verify_states()

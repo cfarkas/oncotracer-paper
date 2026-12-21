@@ -649,153 +649,173 @@ def states(f, samples):
             )
 
 
-def distribution(f, samples):
-    from genomic_context import CONTEXT
-
+def classifier(f):
+    """The network uses the color values in D. Size and rings are separate measurements."""
     top = TILES["E"][1]
-    f.label(632, top + 18, "Autosomal CpGs by genomic feature", 15.4, "bold")
-    f.txt(1054, top + 18, "Mean modification (%)", 14.2, True)
-    f.rule(603, 1186, top + 34, TEAL, 1.4)
-    source = pd.concat([read("genomic_context"), read("public_context")]).query(
-        "scope=='Partition'"
-    )
-    public = source[~source.unit.isin(samples.unit)]
-    cohorts = [
-        public.loc[public.diagnosis.eq(k), "unit"].unique() for k in ("AML", "ALL")
-    ]
-    assert [len(u) for u in cohorts] == [25, 11]
-
-    def data(field):
-        matrix = source.pivot(index="unit", columns="feature", values=field)[CONTEXT]
-        # The final two rows give each GSE280090 sample equal weight.
-        return np.vstack(
-            [
-                matrix.loc[samples.unit].to_numpy(),
-                *[matrix.loc[u].mean(axis=0).to_numpy() for u in cohorts],
-            ]
-        )
-
-    colours = [
-        "#9a4474",
-        "#237d91",
-        "#de9943",
-        "#5f72ad",
-        "#84b596",
-        "#9e73af",
-        "#bec9d1",
-    ]
-    names = ["Promoter", "Enhancer", "5′ UTR", "Coding", "Intron", "3′ UTR", "Other"]
-    share, mod = data("share_measured_pct"), data("modified_pct")
-    count = data("measured_cpg").sum(axis=1) / 1e6
-    x0 = 921
-    dx = 38
-    y0 = top + 124
-    row = 22.65
-    grid = f.canvas(603, y0, 585, 18 * row + 46)
-    f.txt(646, top + 95, "This Study", 12.5, True)
-    f.txt(718, top + 81, "CpGs", 12.1, True)
-    f.txt(718, top + 97, "(million)", 11.7)
-    f.txt(830, top + 56, "Share of measured", 12.6, True)
-    f.txt(830, top + 73, "CpGs (%)", 12.6, True)
-    f.txt(1073, top + 48, "Gene body", 12, True)
-    f.rule(998, 1148, top + 60, INK, 0.85)
-    for j, name in enumerate(names):
-        cx = x0 + dx * (j + 0.5)
-        f.label(
-            cx - 6,
-            y0 - 17,
-            name,
-            11.9,
-            "normal",
-            INK,
-            "left",
-            rotation=48,
-            rotation_mode="anchor",
-        )
-        f.rule(cx - dx / 2 + 1, cx + dx / 2 - 1, y0 - 7, colours[j], 7)
-    bar = 751
-    w = 156
-    for t in (0, 50, 100):
-        f.txt(bar + t * w / 100, top + 100, str(t), 11.6)
-    f.rule(bar, bar + w, top + 110, SLATE, 0.65)
-    entries = list(zip(samples["sample"], samples.diagnosis)) + [
-        ("AML (25)", "AML"),
-        ("B-ALL (11)", "ALL"),
-    ]
-    f.label(605, top + 513, "GSE280090  ·  Group means", 12.5, "bold")
-    f.rule(783, 1186, top + 513, SLATE, 0.6)
-    for i, (name, diagnosis) in enumerate(entries):
-        y = i * row + (38 if i >= 16 else 6 * list(PALETTE).index(diagnosis))
-        label_y = y0 + y + row / 2
-        grid.add_patch(
-            Rectangle((1, y + 1), 4, row - 2, fc=PALETTE[diagnosis], ec="none")
-        )
-        f.label(614, label_y, name, 12.1)
-        f.label(738, label_y, f"{count[i]:.2f}", 12, "normal", INK, "right")
-        start = bar - 603
-        for j, col in enumerate(colours):
-            d = share[i, j] / 100 * w
-            grid.add_patch(Rectangle((start, y + 1.2), d, row - 2.4, fc=col, ec="none"))
-            start += d
-            value = mod[i, j]
-            cx = x0 + dx * j
-            fill = SIGNAL(value / 100)
-            rgb = np.array(fill[:3])
-            luminosity = np.where(
-                rgb > 0.04045, ((rgb + 0.055) / 1.055) ** 2.4, rgb / 12.92
-            ) @ [0.2126, 0.7152, 0.0722]
-            grid.add_patch(
-                Rectangle(
-                    (cx - 603 + 0.35, y + 0.5), dx - 0.7, row - 1, fc=fill, ec="none"
-                )
-            )
-            f.txt(
-                cx + dx / 2,
-                label_y,
-                f"{value:.1f}",
-                11.6,
-                False,
-                "white" if luminosity < 0.18 else "black",
-            )
-
-    overall = (
-        read("context_global")
-        .query("endpoint=='Modification' and study=='Combined'")
-        .iloc[0]
-    )
-    effect = (
-        read("context_tests")
-        .query("endpoint=='Modification' and study=='Combined'")
-        .set_index("feature")
-    )
-    f.rule(604, 1186, top + 574, SLATE, 0.8)
-    f.label(605, top + 588, "Combined ALL − AML (pp)", 12.4, "bold")
     f.label(
-        906, top + 588, f"Overall q = {overall.q:.3f}", 11.9, "normal", INK, "right"
+        630,
+        top + 18,
+        "AML and ALL classification from the 17 marker sets in D",
+        15.4,
+        "bold",
     )
-    for j, value in enumerate(effect.loc[CONTEXT, "all_minus_aml_pp"]):
-        f.txt(
-            x0 + dx * (j + 0.5),
-            top + 588,
-            f"{value:+.1f}".replace("-", "−"),
-            11.8,
-            True,
-        )
+    f.rule(603, 1186, top + 34, TEAL, 1.4)
 
-    # Show exact fractions of measured sites, including the thin UTR segments.
-    f.rule(604, 1186, top + 602, SLATE, 0.72)
-    f.label(606, top + 631, "CpG location (%)", 12.1, "bold")
-    reference = data("reference_share_pct")[0]
-    for k, (caption, values) in enumerate(
-        [
-            ("This Study median", np.median(share[: len(samples)], axis=0)),
-            ("GRCh38", reference),
-        ]
+    # All connections are schematic. No thickness or color encodes a fitted weight.
+    ax = f.canvas(606, top + 38, 257, 91)
+    layers = [(23, 17, 78), (96, 8, 69), (164, 4, 55), (229, 1, 0)]
+    chain = []
+    for (cx, n, h), color in zip(layers, [TEAL, SLATE, SLATE, PLUM]):
+        yy = np.linspace(45 - h / 2, 45 + h / 2, n)
+        if chain:
+            for start in chain[-1][1]:
+                for end in yy:
+                    ax.plot(
+                        [chain[-1][0], cx],
+                        [start, end],
+                        lw=0.52 * f.s,
+                        color="#8296a4",
+                        alpha=0.38 if n == 8 else 0.6,
+                        zorder=1,
+                    )
+        ax.scatter(
+            [cx] * n,
+            yy,
+            s=({17: 4.4, 8: 7, 4: 9, 1: 12}[n] * f.s) ** 2,
+            color=color,
+            ec="white",
+            lw=0.45 * f.s,
+            zorder=3,
+        )
+        chain.append((cx, yy))
+    for cx, caption in zip(
+        [640, 702, 770, 835], ["17 inputs", "8 units", "4 units", "Score"]
     ):
-        ypos = top + 619 + 23 * k
-        f.label(903, ypos, caption, 12.0, "bold" if not k else "normal", INK, "right")
-        for j, v in enumerate(values):
-            f.txt(x0 + dx * (j + 0.5), ypos, f"{v:.2f}", 11.7, not k)
+        f.txt(cx, top + 138, caption, 11.8, True)
+    for y, role, source, counts in [
+        (60, "Training", "GSE280090", "25 AML   ·   11 B-ALL"),
+        (112, "Testing", "This Study", "3 AML   ·   6 ALL"),
+    ]:
+        f.label(891, top + y, role, 13, "bold")
+        f.label(968, top + y, source, 13, "bold")
+        f.label(968, top + y + 18, counts, 12.5)
+    f.rule(889, 1183, top + 95, GRID, 0.9)
+    f.rule(604, 1186, top + 155, SLATE, 0.75)
+
+    f.txt(751, top + 174, "Five-fold cross-validation", 13.5, True)
+    curves = read("subtype_curves")
+    learning = f.plot(652, top + 218, 217, 159)
+    learning.grid(axis="y", color=GRID, lw=0.68 * f.s)
+    for key, color, style, marker in [
+        ("training", TEAL, "-", "o"),
+        ("held_out", PLUM, "--", "D"),
+    ]:
+        paths = curves.pivot(index="epoch", columns="fold", values=key)
+        y = paths.mean(axis=1).to_numpy()
+        spread = paths.std(axis=1).to_numpy()
+        learning.fill_between(
+            paths.index, y - spread, y + spread, color=color, lw=0, alpha=0.13
+        )
+        learning.plot(
+            paths.index,
+            y,
+            color=color,
+            ls=style,
+            lw=1.85 * f.s,
+            marker=marker,
+            markevery=10,
+            ms=4.7 * f.s,
+            mec="white",
+            mew=0.6 * f.s,
+            label="Training" if key == "training" else "Held out",
+        )
+    learning.set(
+        xlim=(-0.5, 40.5),
+        ylim=(0, 0.82),
+        xticks=[0, 10, 20, 30, 40],
+        yticks=[0, 0.2, 0.4, 0.6, 0.8],
+    )
+    learning.set_ylabel("Balanced log loss", labelpad=4 * f.s)
+    learning.set_xlabel("Training epoch", labelpad=4 * f.s)
+    learning.legend(
+        frameon=False,
+        ncol=2,
+        bbox_to_anchor=(0.5, 1.13),
+        loc="upper center",
+        fontsize=11.6 * f.s,
+        handlelength=2.2,
+        columnspacing=1.5,
+        handletextpad=0.5,
+        borderaxespad=0,
+    )
+    f.txt(1040, top + 174, "Study predictions", 13.5, True)
+    pred = read("subtype_predictions").query(
+        "evaluation=='Study transfer' and model=='Network'"
+    )
+    starts = read("subtype_starts").set_index("sample")
+    table = read("subtype_metrics").set_index(["evaluation", "model"])
+    primary = table.loc["Study transfer", "Network"]
+    f.txt(
+        1040,
+        top + 195,
+        f"{primary.correct:.0f}/{primary.n:.0f} correct   ·   95% CI {primary.ci_low:.1%}–{primary.ci_high:.0%}",
+        12,
+    )
+    ax = f.plot(978, top + 218, 193, 159)
+    ax.spines["left"].set_visible(False)
+    ax.axvline(0.5, ls=(0, (3, 3)), color=INK, lw=0.95 * f.s)
+    for i, t in enumerate(pred.itertuples()):
+        color = PALETTE[t.diagnosis]
+        scores = starts.loc[t.sample]
+        ax.hlines(i, 0, 1, color=GRID, lw=0.65 * f.s, zorder=0)
+        ax.hlines(i, scores.min(), scores.max(), color=color, lw=1.8 * f.s)
+        ax.scatter(
+            t.score,
+            i,
+            s=(8 * f.s) ** 2,
+            marker="o" if t.diagnosis == "AML" else "D",
+            color=color,
+            ec="white",
+            lw=0.75 * f.s,
+            zorder=3,
+        )
+    ax.set(
+        yticks=np.arange(len(pred)),
+        yticklabels=pred["sample"].tolist(),
+        xlim=(0, 1),
+        ylim=(8.7, -0.65),
+        xticks=[0, 0.25, 0.5, 0.75, 1],
+        xticklabels=["0", "0.25", "0.5", "0.75", "1"],
+    )
+    ax.tick_params(axis="y", length=0, labelsize=11 * f.s)
+    ax.set_xlabel("ALL score", labelpad=4 * f.s)
+    f.swatch(993, top + 430, "AML", RED, "o")
+    f.swatch(1091, top + 430, "ALL", BLUE, "D")
+    f.txt(756, top + 430, "GSE280090  ·  36 profiles", 12)
+    f.rule(603, 1186, top + 448, SLATE, 0.8)
+
+    f.label(606, top + 473, "Classification method", 12.9, "bold")
+    for x, label in [(875, "GSE280090 · five folds"), (1081, "This Study · transfer")]:
+        f.txt(x, top + 467, label, 13, True)
+        f.rule(x - 90, x + 90, top + 479, SLATE, 0.68)
+        f.txt(x - 46, top + 492, "Correct", 11.9, True)
+        f.txt(x + 44, top + 492, "Macro F1", 11.9, True)
+    methods = [
+        ("Network", "Network (17 inputs)"),
+        ("Network + sparsity", "Network + CpG sparsity"),
+        ("Ridge logistic", "Ridge logistic regression"),
+        ("Myeloid only", "Myeloid progenitor only"),
+        ("Sparsity only", "CpG sparsity only"),
+    ]
+    for j, (key, label) in enumerate(methods):
+        y = top + 520 + j * 29
+        f.rule(604, 1186, y - 15, SLATE if j == 0 else GRID, 0.7)
+        f.label(606, y, label, 12.5, "bold" if j == 0 else "normal")
+        for cx, scope in [(875, "Public CV"), (1081, "Study transfer")]:
+            r = table.loc[scope, key]
+            f.txt(cx - 46, y, f"{r.correct:.0f}/{r.n:.0f}", 12.5, j == 0)
+            f.txt(cx + 44, y, f"{r.macro_f1:.3f}", 12.5, j == 0)
+    f.rule(604, 1186, top + 651, SLATE, 0.65)
 
 
 def main():
@@ -808,7 +828,7 @@ def main():
 
     samples = display_samples().sort_values("column")
     states(f, samples)
-    distribution(f, samples)
+    classifier(f)
     if "--preview" in sys.argv:
         f.fig.savefig(sys.argv[-1], dpi=75)
         return

@@ -47,7 +47,11 @@ bash example.sh --public
 
 Open `GSE280090/figure8/` for the graphs and statistics. Of 147 factors, 24 differed before accounting for cell composition and 11 differed after adjustment. Eight appeared in both sets.
 
-For EBF1, the measured B-ALL minus AML difference was −3.78 percentage points. The cell mixtures predicted −2.05, leaving a residual difference of −1.73. [Panel D](Fig8/composition/marker_cpg.py) shows measured CpG modification at the markers for 17 blood cell types in 16 study samples. [Panel E](Fig8/composition/genomic_context.py) shows where CpGs fall in the genome and how often they are modified. [Compare ALL and AML](Fig8/composition/context_contrasts.py) within blood and marrow in each cohort. The public example above covers A–C. For D and E, follow the [study workflow](run_settings/README.md#use-the-study-data).
+For EBF1, the measured B-ALL minus AML difference was −3.78 percentage points. The cell mixtures predicted −2.05, leaving a residual difference of −1.73. [Panel D](Fig8/composition/marker_cpg.py) shows measured CpG modification at the markers for 17 blood cell types in 16 study samples.
+
+[Panel E](Fig8/composition/subtype.py) uses the 17 percentages shown by the dot colors to distinguish acute lymphoblastic leukemia (ALL) from acute myeloid leukemia (AML). We trained the network on public leukemia profiles. It classified 34 of 36 public profiles in five-fold cross-validation and all nine study cases correctly. We designed the test after seeing the study labels. This small retrospective comparison cannot tell whether a person has leukemia.
+
+The public example above covers A–C. For D and E, see the [study workflow](run_settings/README.md#use-the-study-data) and [scoring instructions](run_settings/README.md#score-a-marker-table).
 
 ## Find a figure
 

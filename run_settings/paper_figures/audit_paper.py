@@ -25,7 +25,7 @@ LAYOUT = {
     "Fig5": "Motif coverage|Motif variants|Chromosome profiles|Site versus flank replication|Motif centers between groups|Read examples|Motifs by tissue|Leukemia subtype contrast|Paired motif comparison|Clinical and cell associations",
     "Fig6": "Marrow case|Spanning reads|Promoter methylation|Linked genes|Culture flow cytometry|Marrow immunostaining|CNS case|Spanning reads|Promoter methylation|Linked genes|CNS immunostaining",
     "Fig7": "Training design|TAOK3 reads|UEVLD reads|Six candidate blocks|Within-read patterns|Site and flank distributions|Switches across factors|Blood cell map|Single-cell groups|Reference contrasts|Mixed reads",
-    "Fig8": "Cell mixture and reference binding sites|Measured and residual contrasts|Eight shared factors|CpG modification across EB50 marker regions|CpGs by genomic feature",
+    "Fig8": "Cell mixture and reference binding sites|Measured and residual contrasts|Eight shared factors|CpG modification across EB50 marker regions|Transfer of ALL and AML classifier",
     "Supp1": "|".join(["Candidate breakpoint and translations"] * 14),
     "Supp2": "Template depth|ClinVar observations|Variant evidence|Read counts",
     "Supp3": "Model design|Training curves|Blood benchmarks|Brain benchmarks",
@@ -137,15 +137,18 @@ def panels():
                 status = "Adjusted"
                 detail = "Cell marker contrasts within study and material, adjusted across 102 tests. Rings show the three largest EB50 shares per person."
             elif key == "Fig8E":
-                with (dest / "composition/results/genomic_context.tsv").open() as handle:
-                    codes = {row["sample"] for row in csv.DictReader(handle, delimiter="\t")}
-                assert len(codes) == 16 and all(code in text for code in codes)
-                with (dest / "composition/results/context_global.tsv").open() as handle:
-                    (summary,) = [r for r in csv.DictReader(handle, delimiter="\t")
-                                  if r["study"]=="Combined" and r["endpoint"]=="Modification"]
-                assert f"Overall q = {float(summary['q']):.3f}" in text
-                status = "Adjusted"
-                detail = "The bars count each autosomal CpG once. The profile test compares seven regional means, adjusted across nine tests."
+                results = dest / "composition/results"
+                with (results / "subtype_predictions.tsv").open() as handle:
+                    codes = {r["sample"] for r in csv.DictReader(handle, delimiter="\t")
+                             if r["evaluation"] == "Study transfer"}
+                assert len(codes) == 9 and all(code in text for code in codes)
+                with (results / "subtype_metrics.tsv").open() as handle:
+                    for row in csv.DictReader(handle, delimiter="\t"):
+                        if row["evaluation"] in {"Public CV", "Study transfer"}:
+                            assert row["correct"] + "/" + row["n"] in text
+                            assert f"{float(row['macro_f1']):.3f}" in text
+                status = "Prediction"
+                detail = "Five public folds and nine study cases. The public training data supply all classifier weights. Intervals across starts describe model variability."
             elif name == "Fig8":
                 subset = [t for t in tests if t["panel"] == letter]
                 expected = Counter(t["symbol"] for t in subset)

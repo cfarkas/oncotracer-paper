@@ -41,7 +41,7 @@ def main():
         ),
         (
             "B-D Figure tests",
-            "One row per significant annotation. C repeats eight residual contrasts from B (294 tests). D uses a separate correction over 102 comparisons. See D-E Feature tests for all estimates.",
+            "One row per significant annotation. C repeats eight residual contrasts from B (294 tests). D uses a separate correction over 102 comparisons. See D Feature tests for all estimates.",
             tests,
         ),
         (
