@@ -14,6 +14,69 @@ from tables import frames as score_sheets
 from workbook import frames as composition_sheets
 
 
+def score_colors(sheet, table):
+    """Keep zero and the scale endpoints fixed across marker and classifier sheets."""
+    if sheet.name in {"E Performance", "E One marker set"}:
+        for field in (
+            "accuracy",
+            "balanced_accuracy",
+            "aml_f1",
+            "all_f1",
+            "macro_f1",
+            "roc_auc",
+        ):
+            j = table.columns.get_loc(field)
+            sheet.conditional_format(
+                3,
+                j,
+                len(table) + 2,
+                j,
+                {
+                    "type": "2_color_scale",
+                    "min_type": "num",
+                    "min_value": 0.4,
+                    "min_color": "#F3F7FA",
+                    "max_type": "num",
+                    "max_value": 1,
+                    "max_color": "#75B5D6",
+                },
+            )
+    elif sheet.name == "E SHAP rank":
+        sheet.freeze_panes(3, 2)
+        sheet.conditional_format(
+            3,
+            1,
+            len(table) + 2,
+            1,
+            {
+                "type": "data_bar",
+                "bar_color": "#20699E",
+                "min_type": "num",
+                "min_value": 0,
+                "max_type": "num",
+                "max_value": 0.1,
+            },
+        )
+        sheet.conditional_format(
+            3,
+            2,
+            len(table) + 2,
+            len(table.columns) - 1,
+            {
+                "type": "3_color_scale",
+                "min_type": "num",
+                "min_value": -0.21,
+                "min_color": "#E67562",
+                "mid_type": "num",
+                "mid_value": 0,
+                "mid_color": "#FFFDFA",
+                "max_type": "num",
+                "max_value": 0.21,
+                "max_color": "#7499CE",
+            },
+        )
+
+
 def main():
     tests, values = figure_tests()
     pd.testing.assert_frame_equal(
@@ -52,7 +115,9 @@ def main():
         *score_sheets(),
         *composition_sheets(),
     ]
-    write_book(FIG / "Figure_8_source_data.xlsx", "Figure 8", sheets)
+    write_book(
+        FIG / "Figure_8_source_data.xlsx", "Figure 8", sheets, format_sheet=score_colors
+    )
 
 
 if __name__ == "__main__":

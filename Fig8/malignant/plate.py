@@ -399,27 +399,27 @@ def violins(f, shared, data):
         44,
         top + 18,
         "Residuals at the eight shared factors",
-        15.8,
+        17.5,
         "bold",
     )
-    f.label(553, top + 18, PUBLIC, 12.7, "bold")
-    f.swatch(649, top + 18, "B-ALL (11)", BLUE)
-    f.swatch(747, top + 18, "AML (25)", RED)
-    f.label(843, top + 18, "This Study", 12.7, "bold")
-    f.swatch(933, top + 18, "ALL (3)", BLUE, "D")
-    f.swatch(1016, top + 18, "AML (3)", RED, "D")
+    f.label(444, top + 18, PUBLIC, 14.5, "bold")
+    f.swatch(554, top + 18, "B-ALL (11)", BLUE, s=13.8)
+    f.swatch(659, top + 18, "AML (25)", RED, s=13.8)
+    f.label(760, top + 18, "This Study", 14.5, "bold")
+    f.swatch(865, top + 18, "ALL (3)", BLUE, "D", s=13.8)
+    f.swatch(951, top + 18, "AML (3)", RED, "D", s=13.8)
     f.fig.add_artist(
         Line2D(
-            [1104 / 1200],
+            [1060 / f.W],
             [1 - (top + 18) / f.H],
             marker="D",
-            ms=f.s * 6.5,
+            ms=f.s * 7.5,
             markeredgecolor=BLUE,
             markerfacecolor="white",
             transform=f.fig.transFigure,
         )
     )
-    f.label(1114, top + 18, "Mixed ALL (3)", 11.5)
+    f.label(1071, top + 18, "Mixed ALL (3)", 13.8)
     ax = f.plot(66, top + 72, 1116, 235)
     ax.set(
         xlim=(-0.5, len(shared) - 0.5),
@@ -429,12 +429,15 @@ def violins(f, shared, data):
         xticklabels=shared,
     )
     ax.axhline(0, color=SLATE, lw=0.8 * f.s, ls="--")
-    ax.set_ylabel("Measured minus expected (pp)")
-    ax.tick_params(axis="x", length=0, pad=9 * f.s, labelsize=13.7 * f.s)
+    ax.set_ylabel("Measured minus expected (pp)", fontsize=15.1 * f.s)
+    ax.tick_params(axis="y", labelsize=14.0 * f.s)
+    ax.tick_params(axis="x", length=0, pad=9 * f.s, labelsize=17.0 * f.s)
+    for label in ax.get_xticklabels():
+        label.set_fontweight("bold")
     for j, gene in enumerate(shared):
         part = data[data.factor == gene]
         t = test("C", gene + " Residual")
-        f.txt(66 + 1116 * (j + 0.5) / len(shared), top + 52, annotation(t), 11.7, True)
+        f.txt(66 + 1116 * (j + 0.5) / len(shared), top + 52, annotation(t), 14.0, True)
         if j:
             ax.axvline(j - 0.5, c=GRID, lw=0.8 * f.s)
         for diagnosis, x, c in [("ALL", j - 0.208, BLUE), ("AML", j + 0.208, RED)]:
@@ -649,8 +652,308 @@ def states(f, samples):
             )
 
 
+def learning_curves(f, top):
+    curves = read("subtype_curves")
+    f.txt(856, top + 49, "Five-fold cross-validation", 12.9, True)
+    ax = f.plot(791, top + 82, 148, 92)
+    ax.grid(axis="y", color=GRID, lw=0.65 * f.s)
+    for key, label, color, style, marker in [
+        ("training", "Training", TEAL, "-", "o"),
+        ("held_out", "Held out", PLUM, "--", "D"),
+    ]:
+        folds = curves.pivot(index="epoch", columns="fold", values=key)
+        y = folds.mean(axis=1).to_numpy()
+        sd = folds.std(axis=1).to_numpy()
+        ax.fill_between(folds.index, y - sd, y + sd, color=color, lw=0, alpha=0.13)
+        ax.plot(
+            folds.index,
+            y,
+            color=color,
+            ls=style,
+            lw=1.6 * f.s,
+            marker=marker,
+            markevery=10,
+            ms=4.4 * f.s,
+            mec="white",
+            mew=0.5 * f.s,
+            label=label,
+        )
+    ax.set(
+        xlim=(-0.6, 40.6),
+        ylim=(0, 0.82),
+        xticks=[0, 10, 20, 30, 40],
+        yticks=[0, 0.2, 0.4, 0.6, 0.8],
+    )
+    ax.tick_params(labelsize=10.6 * f.s, pad=2 * f.s)
+    ax.set_ylabel("Balanced log loss", labelpad=3 * f.s, fontsize=11.3 * f.s)
+    ax.set_xlabel("Training epoch", labelpad=2 * f.s, fontsize=11.4 * f.s)
+    ax.legend(
+        frameon=False,
+        ncol=2,
+        bbox_to_anchor=(0.5, 1.16),
+        loc="upper center",
+        fontsize=10.7 * f.s,
+        handlelength=1.55,
+        columnspacing=1,
+        handletextpad=0.35,
+        borderaxespad=0,
+    )
+
+
+def prediction_scores(f, top, cases, metric):
+    f.txt(1072, top + 49, "Study predictions", 12.9, True)
+    f.txt(
+        1072,
+        top + 66,
+        f"{metric.correct:.0f}/{metric.n:.0f} correct   ·   95% CI {metric.ci_low:.1%}–{metric.ci_high:.0%}",
+        11,
+    )
+    starts = read("subtype_starts").set_index("sample")
+    ax = f.plot(1034, top + 77, 144, 100)
+    ax.spines["left"].set_visible(False)
+    ax.axvline(0.5, ls=(0, (3, 3)), color=INK, lw=0.86 * f.s)
+    for i, t in enumerate(cases.itertuples()):
+        color = PALETTE[t.diagnosis]
+        scores = starts.loc[t.sample]
+        ax.hlines(i, 0, 1, color=GRID, lw=0.7 * f.s, zorder=0)
+        ax.hlines(i, scores.min(), scores.max(), color=color, lw=1.55 * f.s)
+        ax.scatter(
+            t.score,
+            i,
+            s=(6.5 * f.s) ** 2,
+            marker="o" if t.diagnosis == "AML" else "D",
+            color=color,
+            ec="white",
+            lw=0.66 * f.s,
+            zorder=3,
+        )
+    ax.set(
+        yticks=np.arange(len(cases)),
+        yticklabels=cases["sample"].tolist(),
+        xlim=(0, 1),
+        ylim=(8.65, -0.65),
+        xticks=[0, 0.25, 0.5, 0.75, 1],
+        xticklabels=["0", "0.25", "0.5", "0.75", "1"],
+    )
+    ax.tick_params(axis="y", length=0, labelsize=10.6 * f.s)
+    ax.tick_params(axis="x", labelsize=10.5 * f.s, pad=1.4 * f.s)
+    f.swatch(998, top + 203, "AML", RED, "o", 10.9)
+    f.txt(1104, top + 203, "ALL score", 11.4)
+    f.swatch(1157, top + 203, "ALL", BLUE, "D", 10.9)
+
+
+def architecture(f, top):
+    f.txt(674, top + 49, "CpG network", 12.9, True)
+    ax = f.canvas(600, top + 60, 147, 67)
+    previous = None
+    for x, n, h, c in [
+        (13, 17, 62, TEAL),
+        (61, 8, 55, SLATE),
+        (102, 4, 42, SLATE),
+        (138, 1, 0, PLUM),
+    ]:
+        y = np.linspace(33 - h / 2, 33 + h / 2, n)
+        if previous is not None:
+            px, py = previous
+            for value in py:
+                ax.plot(
+                    [px, x],
+                    np.vstack((np.full(n, value), y)),
+                    lw=0.42 * f.s,
+                    c="#9aacbc",
+                    alpha=0.57,
+                )
+        ax.scatter(
+            np.full(n, x),
+            y,
+            s=({17: 3.8, 8: 5.7, 4: 7.3, 1: 10}[n] * f.s) ** 2,
+            color=c,
+            ec="white",
+            lw=0.38 * f.s,
+            zorder=3,
+        )
+        f.txt(600 + x, top + 136, str(n), 11, True)
+        previous = x, y
+    f.txt(674, top + 154, "GSE280090", 11.8, True)
+    f.txt(674, top + 169, "25 AML  ·  11 B-ALL", 11.1)
+    f.txt(674, top + 187, "This Study", 11.8, True)
+    f.txt(674, top + 202, "3 AML  ·  6 ALL", 11.1)
+
+
+# The heatmap shows the joint model. The two dot plots use 17 separate fits.
+SHAP_COLORS = mpl.colors.LinearSegmentedColormap.from_list(
+    "all_score", ["#981e30", "#e67562", "#fffdfa", "#7499ce", "#172867"], 257
+)
+PERFORMANCE = mpl.colors.LinearSegmentedColormap.from_list(
+    "quality", ["#f3f7fa", "#c6dfec", "#589bbd", "#134771"], 256
+)
+
+
+def marker_evidence(f, top, cases):
+    rank = read("subtype_importance").set_index("state")
+    names = rank.index
+    cols = cases["sample"].tolist()
+    matrix = (
+        read("subtype_shap")
+        .pivot(index="state", columns="sample", values="shap_all_score")
+        .loc[names, cols]
+    )
+    y = top + 282
+    step = 12.25
+    h = len(rank) * step
+    left, width = 721, 153
+    f.txt(656, top + 228, "SHAP by case", 12.3, True)
+    ramp(f, 619, top + 239, 83, SHAP_COLORS, (-0.21, 0.21), ["−0.21", "0", "+0.21"])
+    f.label(609, top + 273, "AML", 10.8, "bold", RED)
+    f.label(709, top + 273, "ALL", 10.8, "bold", BLUE, "right")
+    ax = f.canvas(left, y, width, h)
+    ax.imshow(
+        matrix.to_numpy(),
+        extent=(0, width, h, 0),
+        vmin=-0.21,
+        vmax=0.21,
+        cmap=SHAP_COLORS,
+        aspect="auto",
+        interpolation="nearest",
+        origin="upper",
+    )
+    ax.axvline(3 * width / 9, color="white", lw=1.7 * f.s)
+    for j, case in enumerate(cases.itertuples()):
+        x = left + j * width / 9
+        f.rule(x, x + width / 9, y - 4, PALETTE[case.diagnosis], 4.4)
+        f.label(
+            x + width / 18,
+            y - 10,
+            case.sample,
+            10.2,
+            "normal",
+            INK,
+            "left",
+            rotation=58,
+            rotation_mode="anchor",
+        )
+    for i, name in enumerate(names):
+        f.label(
+            603,
+            y + (i + 0.5) * step,
+            name.replace("Naive", "Naïve"),
+            10.95,
+            "bold" if i < 3 else "normal",
+            TEAL if i < 3 else INK,
+        )
+    f.txt(932, top + 243, "Mean |SHAP|", 11.6, True)
+    f.txt(932, top + 259, "9 study cases", 10.8)
+    ax = f.plot(887, y, 76, h)
+    ax.spines["left"].set_visible(False)
+    ax.barh(np.arange(len(names)), rank.mean_abs_shap, height=0.65, color="#20699e")
+    ax.set(
+        xlim=(0, 0.1),
+        ylim=(len(names) - 0.5, -0.5),
+        yticks=[],
+        xticks=[0, 0.05, 0.10],
+        xticklabels=["0", "0.05", "0.10"],
+    )
+    ax.tick_params(labelsize=10.2 * f.s, pad=2 * f.s)
+    for i, x in enumerate(rank.mean_abs_shap):
+        f.txt(980, y + (i + 0.5) * step, f"{x:.3f}", 10.2, i < 3)
+    single = read("subtype_single_metrics").set_index(["evaluation", "state"])
+    f.txt(1094, top + 230, "One marker set at a time", 12.1, True)
+    f.swatch(1008, top + 249, "GSE280090", TEAL, "o", 10.7)
+    f.swatch(1109, top + 249, "This Study", OCHRE, "D", 10.7)
+    for x, title, field in [
+        (1006, "Balanced accuracy", "balanced_accuracy"),
+        (1107, "Macro F1", "macro_f1"),
+    ]:
+        f.txt(x + 39, top + 270, title, 10.65, True)
+        ax = f.plot(x, y, 78, h)
+        ax.spines["left"].set_visible(False)
+        ax.set(
+            xlim=(-0.04, 1.04),
+            xticks=[0, 0.5, 1],
+            yticks=[],
+            xticklabels=["0", "0.5", "1"],
+            ylim=(len(names) - 0.5, -0.5),
+        )
+        ax.tick_params(labelsize=10.3 * f.s, pad=2 * f.s)
+        ax.axvline(0.5, color="#849197", ls=(0, (2, 2)), lw=0.7 * f.s)
+        pos = np.arange(len(names))
+        for j in pos:
+            ax.axhline(j, color=GRID, lw=0.54 * f.s, zorder=0)
+        for cohort, marker, c, dy in [
+            ("Public CV", "o", TEAL, -0.196),
+            ("Study transfer", "D", OCHRE, 0.196),
+        ]:
+            values = single.xs(cohort).loc[names, field].values
+            ax.scatter(
+                values,
+                pos + dy,
+                s=(5.2 * f.s) ** 2,
+                c=c,
+                marker=marker,
+                ec="white",
+                lw=0.45 * f.s,
+                zorder=3,
+            )
+
+
+def classifier_metrics(f, top):
+    table = read("subtype_metrics").set_index(["evaluation", "model"])
+    methods = [
+        ("Network", "Network"),
+        ("Network + sparsity", "Network + sparsity"),
+        ("Ridge logistic", "Ridge logistic"),
+        ("Myeloid only", "Myeloid progenitor"),
+        ("Sparsity only", "Sparsity only"),
+    ]
+    scores = [
+        ("Bal.\nacc.", "balanced_accuracy"),
+        ("AML\nF1", "aml_f1"),
+        ("ALL\nF1", "all_f1"),
+        ("Macro\nF1", "macro_f1"),
+        ("AUC", "roc_auc"),
+    ]
+    f.rule(603, 1186, top + 512, SLATE, 0.75)
+    f.label(603, top + 543, "Classifier", 11.8, "bold")
+    for i, (_, name) in enumerate(methods):
+        f.label(603, top + 564 + 19.5 * i, name, 11.2, "bold" if not i else "normal")
+    for x, scope, title in [
+        (710, "Public CV", "GSE280090  ·  five folds"),
+        (951, "Study transfer", "This Study  ·  transfer"),
+    ]:
+        w = 235
+        sw = (w - 40) / len(scores)
+        f.txt(x + w / 2, top + 522, title, 11.8, True)
+        f.rule(x, x + w, top + 531, SLATE, 0.75)
+        f.txt(x + 19, top + 543, "Correct", 10.2, True)
+        for j, (name, key) in enumerate(scores):
+            f.txt(
+                x + 40 + sw * (j + 0.5), top + 543, name, 10.2, True, linespacing=0.99
+            )
+        ax = f.canvas(x + 40, top + 554.25, w - 40, 97.5)
+        for i, (model, _) in enumerate(methods):
+            r = table.loc[scope, model]
+            cy = top + 564 + 19.5 * i
+            f.txt(x + 19, cy, f"{r.correct:.0f}/{r.n:.0f}", 10.8, not i)
+            for j, (_, field) in enumerate(scores):
+                score = r[field]
+                c = PERFORMANCE(np.clip((score - 0.4) / 0.6, 0, 1))
+                ax.add_patch(
+                    Rectangle(
+                        (j * sw, i * 19.5), sw, 19.5, fc=c, ec="white", lw=0.75 * f.s
+                    )
+                )
+                f.txt(
+                    x + 40 + sw * (j + 0.5),
+                    cy,
+                    f"{score:.3f}",
+                    10.6,
+                    not i,
+                    "white" if score >= 0.84 else INK,
+                )
+    f.rule(603, 1186, top + 652, SLATE, 0.6)
+
+
 def classifier(f):
-    """The network uses the color values in D. Size and rings are separate measurements."""
     top = TILES["E"][1]
     f.label(
         630,
@@ -660,162 +963,20 @@ def classifier(f):
         "bold",
     )
     f.rule(603, 1186, top + 34, TEAL, 1.4)
-
-    # All connections are schematic. No thickness or color encodes a fitted weight.
-    ax = f.canvas(606, top + 38, 257, 91)
-    layers = [(23, 17, 78), (96, 8, 69), (164, 4, 55), (229, 1, 0)]
-    chain = []
-    for (cx, n, h), color in zip(layers, [TEAL, SLATE, SLATE, PLUM]):
-        yy = np.linspace(45 - h / 2, 45 + h / 2, n)
-        if chain:
-            for start in chain[-1][1]:
-                for end in yy:
-                    ax.plot(
-                        [chain[-1][0], cx],
-                        [start, end],
-                        lw=0.52 * f.s,
-                        color="#8296a4",
-                        alpha=0.38 if n == 8 else 0.6,
-                        zorder=1,
-                    )
-        ax.scatter(
-            [cx] * n,
-            yy,
-            s=({17: 4.4, 8: 7, 4: 9, 1: 12}[n] * f.s) ** 2,
-            color=color,
-            ec="white",
-            lw=0.45 * f.s,
-            zorder=3,
-        )
-        chain.append((cx, yy))
-    for cx, caption in zip(
-        [640, 702, 770, 835], ["17 inputs", "8 units", "4 units", "Score"]
-    ):
-        f.txt(cx, top + 138, caption, 11.8, True)
-    for y, role, source, counts in [
-        (60, "Training", "GSE280090", "25 AML   ·   11 B-ALL"),
-        (112, "Testing", "This Study", "3 AML   ·   6 ALL"),
-    ]:
-        f.label(891, top + y, role, 13, "bold")
-        f.label(968, top + y, source, 13, "bold")
-        f.label(968, top + y + 18, counts, 12.5)
-    f.rule(889, 1183, top + 95, GRID, 0.9)
-    f.rule(604, 1186, top + 155, SLATE, 0.75)
-
-    f.txt(751, top + 174, "Five-fold cross-validation", 13.5, True)
-    curves = read("subtype_curves")
-    learning = f.plot(652, top + 218, 217, 159)
-    learning.grid(axis="y", color=GRID, lw=0.68 * f.s)
-    for key, color, style, marker in [
-        ("training", TEAL, "-", "o"),
-        ("held_out", PLUM, "--", "D"),
-    ]:
-        paths = curves.pivot(index="epoch", columns="fold", values=key)
-        y = paths.mean(axis=1).to_numpy()
-        spread = paths.std(axis=1).to_numpy()
-        learning.fill_between(
-            paths.index, y - spread, y + spread, color=color, lw=0, alpha=0.13
-        )
-        learning.plot(
-            paths.index,
-            y,
-            color=color,
-            ls=style,
-            lw=1.85 * f.s,
-            marker=marker,
-            markevery=10,
-            ms=4.7 * f.s,
-            mec="white",
-            mew=0.6 * f.s,
-            label="Training" if key == "training" else "Held out",
-        )
-    learning.set(
-        xlim=(-0.5, 40.5),
-        ylim=(0, 0.82),
-        xticks=[0, 10, 20, 30, 40],
-        yticks=[0, 0.2, 0.4, 0.6, 0.8],
-    )
-    learning.set_ylabel("Balanced log loss", labelpad=4 * f.s)
-    learning.set_xlabel("Training epoch", labelpad=4 * f.s)
-    learning.legend(
-        frameon=False,
-        ncol=2,
-        bbox_to_anchor=(0.5, 1.13),
-        loc="upper center",
-        fontsize=11.6 * f.s,
-        handlelength=2.2,
-        columnspacing=1.5,
-        handletextpad=0.5,
-        borderaxespad=0,
-    )
-    f.txt(1040, top + 174, "Study predictions", 13.5, True)
-    pred = read("subtype_predictions").query(
+    cases = read("subtype_predictions").query(
         "evaluation=='Study transfer' and model=='Network'"
     )
-    starts = read("subtype_starts").set_index("sample")
-    table = read("subtype_metrics").set_index(["evaluation", "model"])
-    primary = table.loc["Study transfer", "Network"]
-    f.txt(
-        1040,
-        top + 195,
-        f"{primary.correct:.0f}/{primary.n:.0f} correct   ·   95% CI {primary.ci_low:.1%}–{primary.ci_high:.0%}",
-        12,
+    result = (
+        read("subtype_metrics")
+        .query("evaluation=='Study transfer' and model=='Network'")
+        .iloc[0]
     )
-    ax = f.plot(978, top + 218, 193, 159)
-    ax.spines["left"].set_visible(False)
-    ax.axvline(0.5, ls=(0, (3, 3)), color=INK, lw=0.95 * f.s)
-    for i, t in enumerate(pred.itertuples()):
-        color = PALETTE[t.diagnosis]
-        scores = starts.loc[t.sample]
-        ax.hlines(i, 0, 1, color=GRID, lw=0.65 * f.s, zorder=0)
-        ax.hlines(i, scores.min(), scores.max(), color=color, lw=1.8 * f.s)
-        ax.scatter(
-            t.score,
-            i,
-            s=(8 * f.s) ** 2,
-            marker="o" if t.diagnosis == "AML" else "D",
-            color=color,
-            ec="white",
-            lw=0.75 * f.s,
-            zorder=3,
-        )
-    ax.set(
-        yticks=np.arange(len(pred)),
-        yticklabels=pred["sample"].tolist(),
-        xlim=(0, 1),
-        ylim=(8.7, -0.65),
-        xticks=[0, 0.25, 0.5, 0.75, 1],
-        xticklabels=["0", "0.25", "0.5", "0.75", "1"],
-    )
-    ax.tick_params(axis="y", length=0, labelsize=11 * f.s)
-    ax.set_xlabel("ALL score", labelpad=4 * f.s)
-    f.swatch(993, top + 430, "AML", RED, "o")
-    f.swatch(1091, top + 430, "ALL", BLUE, "D")
-    f.txt(756, top + 430, "GSE280090  ·  36 profiles", 12)
-    f.rule(603, 1186, top + 448, SLATE, 0.8)
-
-    f.label(606, top + 473, "Classification method", 12.9, "bold")
-    for x, label in [(875, "GSE280090 · five folds"), (1081, "This Study · transfer")]:
-        f.txt(x, top + 467, label, 13, True)
-        f.rule(x - 90, x + 90, top + 479, SLATE, 0.68)
-        f.txt(x - 46, top + 492, "Correct", 11.9, True)
-        f.txt(x + 44, top + 492, "Macro F1", 11.9, True)
-    methods = [
-        ("Network", "Network (17 inputs)"),
-        ("Network + sparsity", "Network + CpG sparsity"),
-        ("Ridge logistic", "Ridge logistic regression"),
-        ("Myeloid only", "Myeloid progenitor only"),
-        ("Sparsity only", "CpG sparsity only"),
-    ]
-    for j, (key, label) in enumerate(methods):
-        y = top + 520 + j * 29
-        f.rule(604, 1186, y - 15, SLATE if j == 0 else GRID, 0.7)
-        f.label(606, y, label, 12.5, "bold" if j == 0 else "normal")
-        for cx, scope in [(875, "Public CV"), (1081, "Study transfer")]:
-            r = table.loc[scope, key]
-            f.txt(cx - 46, y, f"{r.correct:.0f}/{r.n:.0f}", 12.5, j == 0)
-            f.txt(cx + 44, y, f"{r.macro_f1:.3f}", 12.5, j == 0)
-    f.rule(604, 1186, top + 651, SLATE, 0.65)
+    architecture(f, top)
+    learning_curves(f, top)
+    prediction_scores(f, top, cases, result)
+    f.rule(603, 1186, top + 214, SLATE, 0.75)
+    marker_evidence(f, top, cases)
+    classifier_metrics(f, top)
 
 
 def main():

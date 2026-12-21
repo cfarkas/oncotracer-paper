@@ -142,13 +142,17 @@ def panels():
                     codes = {r["sample"] for r in csv.DictReader(handle, delimiter="\t")
                              if r["evaluation"] == "Study transfer"}
                 assert len(codes) == 9 and all(code in text for code in codes)
+                expected_labels = Counter()
                 with (results / "subtype_metrics.tsv").open() as handle:
                     for row in csv.DictReader(handle, delimiter="\t"):
                         if row["evaluation"] in {"Public CV", "Study transfer"}:
-                            assert row["correct"] + "/" + row["n"] in text
-                            assert f"{float(row['macro_f1']):.3f}" in text
+                            expected_labels[row["correct"] + "/" + row["n"]] += 1
+                            for field in ("balanced_accuracy", "aml_f1", "all_f1", "macro_f1", "roc_auc"):
+                                expected_labels[f"{float(row[field]):.3f}"] += 1
+                assert not (expected_labels - Counter(text.split())), key
+                assert "SHAP by case" in text and "One marker set at a time" in text
                 status = "Prediction"
-                detail = "Five public folds and nine study cases. The public training data supply all classifier weights. Intervals across starts describe model variability."
+                detail = "Five public folds and nine study cases. All classifier weights shown use public data. Signed SHAP values describe the full model. Each dot compares a marker set on its own. Intervals across starts describe model variability."
             elif name == "Fig8":
                 subset = [t for t in tests if t["panel"] == letter]
                 expected = Counter(t["symbol"] for t in subset)

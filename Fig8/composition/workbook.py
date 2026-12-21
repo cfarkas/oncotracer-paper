@@ -19,7 +19,15 @@ NOTES = {
     ),
     "subtype_metrics": (
         "E Performance",
-        "ALL is positive. Public CV holds out one public fold at a time. Study transfer uses the full public fit. Linked pairs were tested separately by study leave-one-out. Exact binomial accuracy intervals apply only to transfer.",
+        "ALL is positive. Public CV holds out one public fold at a time. Study transfer uses the full public fit. Linked pairs were tested separately by study leave-one-out. Exact binomial accuracy intervals apply only to transfer. Micro F1 equals accuracy. Balanced accuracy averages both recalls. Macro F1 averages both F1 scores.",
+    ),
+    "subtype_single_metrics": (
+        "E One marker set",
+        "One ridge logistic model per marker set on identical public splits. Balanced accuracy averages class recalls. Macro F1 averages AML and ALL F1. Precision is blank for a class with no predicted positives.",
+    ),
+    "subtype_single_predictions": (
+        "E Single-set scores",
+        "Each model uses just one row of D. Folds 1–5 hold out public profiles. Fold 6 fits all public profiles and scores the nine study cases. Scores of at least 0.5 predict ALL.",
     ),
     "subtype_predictions": (
         "E Predictions",
@@ -36,6 +44,10 @@ NOTES = {
     "subtype_shap": (
         "E SHAP",
         "Positive contributions raise the ALL score and negative contributions lower it. Add the 17 contributions to the public background mean once per sample. Computed across all 131,072 feature subsets with each of 36 public profiles as background.",
+    ),
+    "subtype_importance": (
+        "E SHAP rank",
+        "Bars show mean absolute SHAP. Diagnosis means and cases use signed values. Blue raises the ALL score and red lowers it relative to the public average. Cases follow the order in E.",
     ),
     "subtype_omissions": (
         "E Omit one set",
@@ -185,6 +197,11 @@ def frames():
             ).drop(columns="unit")
         if stem in {"public_context", "public_markers"}:
             df = df.drop(columns="unit")
+        if stem == "subtype_importance":
+            shap = pd.read_table(BASE / "subtype_shap.tsv")
+            matrix = shap.pivot(index="state", columns="sample", values="shap_all_score")
+            matrix = matrix.loc[:, shap["sample"].unique()]
+            df = df[["state", "mean_abs_shap", "mean_in_aml", "mean_in_all"]].join(matrix, on="state")
         yield name, note, df
         if stem == "contrasts":
             h = df.query("scenario=='Binding regions' and factor=='EBF1'").pivot(

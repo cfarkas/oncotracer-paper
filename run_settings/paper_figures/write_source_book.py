@@ -6,7 +6,7 @@ import openpyxl
 import pandas as pd
 
 
-def write_book(dest, title, frames, supp=False):
+def write_book(dest, title, frames, supp=False, format_sheet=None):
     names = [k for k, _, _ in frames]
     assert len(set(names)) == len(names) and max(map(len, names)) <= 31
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
@@ -75,6 +75,8 @@ def write_book(dest, title, frames, supp=False):
                             else (val if pd.api.types.is_float_dtype(table[k]) else None)
                         ),
                     )
+                if format_sheet:
+                    format_sheet(ws, table)
                 ws.autofilter(2, 0, len(table) + 2, len(table.columns) - 1)
                 ws.freeze_panes(3, 1)
                 ws.set_landscape()

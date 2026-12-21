@@ -88,7 +88,13 @@ def explain():
         print(len(records) // n, "of", len(pred), flush=True)
     df = pd.DataFrame(records)
     save("shap", df)
-    print(df.shap_all_score.abs().groupby(df.state).mean().nlargest(5))
+    groups = df["sample"].map(meta.diagnosis)
+    summary = df.groupby(["state", groups]).shap_all_score.mean().unstack()
+    summary = summary.rename(columns={"AML": "mean_in_aml", "ALL": "mean_in_all"})
+    summary["mean_abs_shap"] = df.shap_all_score.abs().groupby(df.state).mean()
+    ranked = summary.sort_values("mean_abs_shap", ascending=False).reset_index()
+    save("importance", ranked)
+    print(ranked.head().to_string(index=False))
 
 
 if __name__ == "__main__":

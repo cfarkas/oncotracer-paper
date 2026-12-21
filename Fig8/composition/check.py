@@ -297,17 +297,43 @@ def verify_subtype():
     pred = read("subtype_predictions")
     metrics = read("subtype_metrics").set_index(["evaluation", "model"])
     assert len(pred) == 252 and len(metrics) == 13 and metrics.index.is_unique
-    assert pred.diagnosis.eq(pred["sample"].map(targets)).all()
-    assert pred.score.between(0, 1).all()
-    assert pred.call.eq(np.where(pred.score >= 0.5, "ALL", "AML")).all()
-    for key, table in pred.groupby(["evaluation", "model"]):
+    isolated = read("subtype_single_predictions").rename(columns={"state": "model"})
+    singles = read("subtype_single_metrics").rename(columns={"state": "model"})
+    assert len(isolated) == 45 * 17 and len(singles) == 2 * 17
+    assert not singles.duplicated(["evaluation", "model"]).any()
+    assert set(singles.model) == set(read("marker_signal").state)
+    base_folds = pred[pred.model == "Network"].set_index("sample").fold
+    assert isolated.fold.eq(isolated["sample"].map(base_folds)).all()
+    standalone = isolated[isolated.model == "Myeloid progenitor"].set_index("sample")
+    close(
+        standalone.score,
+        pred[pred.model == "Myeloid only"]
+        .set_index("sample")
+        .loc[standalone.index]
+        .score,
+    )
+    all_predictions = pd.concat([pred, isolated], ignore_index=True)
+    all_metrics = pd.concat([metrics, singles.set_index(["evaluation", "model"])])
+    assert all_metrics.index.is_unique
+    assert all_predictions.diagnosis.eq(all_predictions["sample"].map(targets)).all()
+    assert all_predictions.score.between(0, 1).all()
+    assert all_predictions.call.eq(
+        np.where(all_predictions.score >= 0.5, "ALL", "AML")
+    ).all()
+    for key, table in all_predictions.groupby(["evaluation", "model"]):
         expected = set(public.index if key[0] == "Public CV" else people["sample"])
         assert set(table["sample"]) == expected and table["sample"].is_unique
         y = table.diagnosis.eq("ALL")
         call = table.call.eq("ALL")
         tp, tn = (call & y).sum(), (~call & ~y).sum()
-        m = metrics.loc[key]
+        m = all_metrics.loc[key]
         assert (m.n, m.correct) == (len(y), tp + tn)
+        close(m.all_f1, 2 * tp / (y.sum() + call.sum()))
+        close(m.aml_f1, 2 * tn / ((~y).sum() + (~call).sum()))
+        close(m.all_recall, tp / y.sum())
+        close(m.aml_recall, tn / (~y).sum())
+        close(m.all_precision, tp / call.sum() if call.any() else np.nan)
+        close(m.aml_precision, tn / (~call).sum() if (~call).any() else np.nan)
         close(m.accuracy, (tp + tn) / len(y))
         close(m.balanced_accuracy, 0.5 * (tp / y.sum() + tn / (~y).sum()))
         close(
@@ -358,6 +384,24 @@ def verify_subtype():
         transfer.score,
     )
     close(shap.all_score, shap["sample"].map(transfer.score))
+    rank = read("subtype_importance").set_index("state")
+    assert (
+        len(rank) == 17
+        and rank.index.is_unique
+        and rank.mean_abs_shap.is_monotonic_decreasing
+    )
+    close(
+        rank.mean_abs_shap,
+        shap.shap_all_score.abs().groupby(shap.state).mean().loc[rank.index],
+    )
+    by_label = (
+        shap.groupby(["state", shap["sample"].map(transfer.diagnosis)])
+        .shap_all_score.mean()
+        .unstack()
+    )
+    close(
+        rank[["mean_in_aml", "mean_in_all"]], by_label.loc[rank.index, ["AML", "ALL"]]
+    )
     pairs = read("linked_cpg")
     assert len(pairs) == 9 * 17 and set(pairs["sample"]) == set(transfer.index)
     assert pairs.pairs.ge(pairs.molecules).all() and pairs.molecules.gt(0).all()
@@ -379,7 +423,7 @@ def verify_subtype():
         transfer.score,
     )
     print(
-        "Verified 252 held-out scores, 205 curve points, 153 SHAP values and 153 paired-CpG summaries."
+        "Verified 252 model scores, 765 single-set scores, 205 curve points, 153 SHAP values and 153 paired-CpG summaries."
     )
 
 

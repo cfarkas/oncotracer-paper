@@ -22,7 +22,7 @@ Subtract modification in nearby DNA from modification at the factor sites. Do th
 | B | The top strips mark diagnosis and study. A pale square is near the mean for that factor in that study. |
 | C | The values here are uncentered. Zero means the reads agree with the prediction. |
 | D | Each row groups CpGs by a reference cell type. The color shows mean modification. Larger dots indicate more measured CpGs. Rings mark each sample’s three largest EB50 estimates. The table compares acute lymphoblastic and acute myeloid leukemia in each cohort and jointly. |
-| E | Each sample gives the network 17 percentages, one for each dot color in its column. Curves track training and validation loss in the public data. The separate study plot shows one mean score per case and the range across five fits. |
+| E | Each sample gives the network 17 percentages, one for each dot color in its column. Curves track training and validation loss in the public data. The study plot shows one mean score per case and the range across five fits. Red cells in the SHAP heatmap lower the ALL score and blue cells raise it. Bars rank mean absolute contributions. Dots compare models that use just one marker set. |
 
 Each state contributes its estimated DNA fraction times its reference difference. Those contributions sum to the expected value. The residual stays at sample level. A large contribution can simply reflect a common cell type. [Change the mixture in the interactive guide](https://cfarkas.github.io/oncotracer/cohort/#measured-expected-and-residual).
 
@@ -43,7 +43,7 @@ Fig4/env/bin/python Fig8/composition/subtype_sensitivity.py
 bash Fig8/make_figure8.sh
 ```
 
-The [network](../Fig8/composition/subtype.py) trains on 25 AML and 11 B-lineage ALL profiles from GSE280090. We reserved each public profile once for validation, then fitted all 36 to score nine study cases. The seven controls appear in the marker plot only. The remaining tests compare missing CpGs and [same-read CpG pairs](../Fig8/composition/linked_cpg.py). Only the study reads preserve the pairs, so we evaluated them separately by holding out one study case at a time.
+The [network](../Fig8/composition/subtype.py) trains on 25 AML and 11 B-lineage ALL profiles from GSE280090. We reserved each public profile once for validation, then fitted all 36 to score nine study cases. Each single-set model uses the same public folds. Balanced accuracy averages the two class recalls and macro F1 averages their F1 scores. The seven controls in panel D were outside the two-class test. The remaining tests compare missing CpGs and [same-read CpG pairs](../Fig8/composition/linked_cpg.py). Only the study reads preserve the pairs, so we evaluated them separately by holding out one study case at a time.
 
 Open the Figure 8 workbook for predictions, training curves and the effect of omitting each marker set. The E SHAP sheet gives 17 signed contributions per case. Add them to the baseline once to recover the ALL score. These values describe the fitted model. They cannot establish which cells carry a mutation. The [checks](../Fig8/composition/check.py) verify the plotted values and score reconstruction. Keep the workbook, site counts and `Fig8/Figure_8_CpGs.html` with the study data.
 

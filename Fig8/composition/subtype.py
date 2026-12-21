@@ -137,9 +137,9 @@ def logistic(x, y, test):
     return clf.fit(train, y).predict_proba(other)[:, 1]
 
 
-def performance(pred):
+def performance(pred, key="model"):
     rows = []
-    for (evaluation, name), x in pred.groupby(["evaluation", "model"], sort=False):
+    for (evaluation, name), x in pred.groupby(["evaluation", key], sort=False):
         y = x.diagnosis.eq("ALL").astype(int).to_numpy()
         call = x.score.ge(0.5).astype(int)
         tn, fp, fn, tp = confusion_matrix(y, call, labels=[0, 1]).ravel()
@@ -157,9 +157,13 @@ def performance(pred):
                 accuracy=(tp + tn) / len(x),
                 ci_low=ci.low if ci else np.nan,
                 ci_high=ci.high if ci else np.nan,
+                all_precision=tp / (tp + fp) if tp + fp else np.nan,
+                aml_precision=tn / (tn + fn) if tn + fn else np.nan,
                 all_recall=tp / (tp + fn),
                 aml_recall=tn / (tn + fp),
                 balanced_accuracy=0.5 * (tp / (tp + fn) + tn / (tn + fp)),
+                all_f1=2 * tp / (2 * tp + fp + fn),
+                aml_f1=2 * tn / (2 * tn + fp + fn),
                 macro_f1=f1_score(y, call, average="macro"),
                 roc_auc=roc_auc_score(y, x.score),
                 balanced_log_loss=loss(y, x.score.to_numpy()),
@@ -169,7 +173,7 @@ def performance(pred):
                 all_as_all=tp,
             )
         )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows).rename(columns={"model": key})
 
 
 def main():
@@ -192,12 +196,13 @@ def main():
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=7841)
     folds = list(cv.split(pub, strata))
     markers = dots.columns.to_list()
-    history, records, ablations = [], [], []
+    history, records, ablations, single = [], [], [], []
 
-    def record(name, score):
+    def record(name, score, *, by_state=False):
+        destination = single if by_state else records
         for i, v in zip(test, score, strict=True):
             person = meta.iloc[i]
-            records.append(
+            destination.append(
                 dict(
                     evaluation=task,
                     model=name,
@@ -243,12 +248,17 @@ def main():
         record("Network + sparsity", aug[-1])
         for name, features in [
             ("Ridge logistic", x),
-            ("Myeloid only", dots[[MYELOID]].to_numpy()),
             ("Sparsity only", sparse),
         ]:
             record(name, logistic(features[train], y[train], features[test]))
         # Each omission is a full refit on the public training subset.
         for j, state in enumerate(markers):
+            # Classifying with just this input and refitting without it answer
+            # different questions. Match the folds and scaler rules in both tests.
+            univariate = logistic(x[train, j : j + 1], y[train], x[test, j : j + 1])
+            record(state, univariate, by_state=True)
+            if state == MYELOID:
+                record("Myeloid only", univariate)
             subset = np.delete(x, j, axis=1)
             _, reduced, _ = network(subset[train], y[train], subset[test])
             for i, full, omit in zip(test, forecasts[-1], reduced[-1], strict=True):
@@ -282,6 +292,9 @@ def main():
             ("Linked pairs only", extra),
         ]:
             record(name, logistic(features[use], y[local[use]], features[~use]))
+    isolated = pd.DataFrame(single).rename(columns={"model": "state"})
+    save("single_predictions", isolated)
+    save("single_metrics", performance(isolated, key="state"))
     pred = pd.DataFrame(records)
     metrics = performance(pred)
     save("predictions", pred)
