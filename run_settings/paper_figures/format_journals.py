@@ -576,7 +576,7 @@ class Article:
             5: (28.4, 45.1),
             6: (28.4, 45.1),
             7: (28.4, 45.1),
-            8: (28.4, 45.1),
+            8: (31.9, 51.0),
         }
         w, h = size[number]
         sec.orientation = WD_ORIENT.LANDSCAPE if w > h else WD_ORIENT.PORTRAIT

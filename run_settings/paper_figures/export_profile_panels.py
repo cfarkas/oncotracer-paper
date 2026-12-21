@@ -45,7 +45,7 @@ def export(BASE, stem, expected):
                 E=["CpG network", "Five-fold cross-validation", "Study predictions", "Training epoch", "ALL score",
                    "GSE280090", "95% CI"],
                 F=["SHAP by case", "Mean |SHAP|", "9 study cases"],
-                G=["One marker set at a time", "Balanced accuracy", "Macro F1", "GSE280090", "This Study"],
+                G=["Single-set models", "Balanced accuracy", "Macro F1", "GSE280090", "This Study"],
                 H=["Performance", "Correct", "Classifier", "AUC", "GSE280090", "Ridge logistic"],
             )
             assert not re.search(r"\bns\b", page.get_text())

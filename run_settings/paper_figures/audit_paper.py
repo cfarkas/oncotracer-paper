@@ -157,7 +157,7 @@ def panels():
                     assert not (magnitudes - Counter(text.split())), key
                     detail = "Signed SHAP contributions to the ALL score in nine cases. Bars show mean absolute contributions."
                 else:
-                    assert "One marker set at a time" in text and "Macro F1" in text
+                    assert "Single-set models" in text and "Macro F1" in text
                     detail = "Ridge logistic models use one marker set each, with the same five public folds and nine study cases."
             elif key == "Fig8H":
                 results = dest / "composition/results"

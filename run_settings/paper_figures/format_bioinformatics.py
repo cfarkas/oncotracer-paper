@@ -119,7 +119,8 @@ def add_figure_page(number):
     sec.page_width, sec.page_height = (Cm(29.7), Cm(21)) if landscape else (Cm(21), Cm(29.7))
     if number in (3, 4, 5, 6, 7, 8):
         # Leave room for motif profiles and molecule tracks at reading size.
-        sec.page_width, sec.page_height = Cm(27.8), Cm({3: 40.5, 4: 40.5, 5: 44.3, 6: 44.3, 7: 44.3, 8: 44.3}[number])
+        sec.page_width = Cm(31.9 if number == 8 else 27.8)
+        sec.page_height = Cm({3: 40.5, 4: 40.5, 5: 44.3, 6: 44.3, 7: 44.3, 8: 51.0}[number])
     sec.left_margin = sec.right_margin = Cm(1.1)
     sec.top_margin, sec.bottom_margin = Cm(1.15), Cm(1.3)
     cols = sec._sectPr.find(qn("w:cols"))

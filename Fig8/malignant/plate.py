@@ -28,20 +28,24 @@ TEAL = "#007d79"
 OCHRE = "#b15d16"
 SLATE = "#627386"
 
+# Coordinates in design units. The print scale also controls type and stroke widths.
 BASE_WIDTH = 1200
-WIDTH = 1320
-LOWER_TOP = 1192
-MARKER_TOP = LOWER_TOP + 222
-METRICS_TOP = 1740
+WIDTH, HEIGHT = 1320, 2016
+POINTS_PER_UNIT = 1.5
+HEATMAP_TOP = 280
+VIOLIN_TOP = HEATMAP_TOP + 646
+LOWER_TOP = VIOLIN_TOP + 320
+MARKER_TOP = LOWER_TOP + 246
+METRICS_TOP = HEIGHT - 168
 TILES = dict(
-    A=(0, 0, WIDTH, 268),
-    B=(0, 268, WIDTH, 880),
-    C=(0, 880, WIDTH, LOWER_TOP),
-    D=(0, LOWER_TOP, 592, 1896),
+    A=(0, 0, WIDTH, HEATMAP_TOP),
+    B=(0, HEATMAP_TOP, WIDTH, VIOLIN_TOP),
+    C=(0, VIOLIN_TOP, WIDTH, LOWER_TOP),
+    D=(0, LOWER_TOP, 592, HEIGHT),
     E=(592, LOWER_TOP, WIDTH, MARKER_TOP),
     F=(592, MARKER_TOP, 1004, METRICS_TOP),
     G=(1004, MARKER_TOP, WIDTH, METRICS_TOP),
-    H=(592, METRICS_TOP, WIDTH, 1896),
+    H=(592, METRICS_TOP, WIDTH, HEIGHT),
 )
 TESTS = pd.read_table(DEST / "panel_tests.tsv")
 DIVERGE = mpl.colors.LinearSegmentedColormap.from_list(
@@ -67,7 +71,7 @@ def annotation(row):
 
 
 class Sheet(Page):
-    W = BASE_WIDTH
+    W = WIDTH
 
     def __init__(self, only=False):
         h = TILES["A"][3] - TILES["A"][1]
@@ -77,15 +81,16 @@ class Sheet(Page):
             h if only else TILES["D"][3],
             {"A": TILES["A"]} if only else TILES,
         )
-        # Add space horizontally without shrinking the type or changing the page height.
-        self.W = WIDTH
-        self.fig.set_figwidth(self.W * self.SCALE / 72)
+        self.SCALE = POINTS_PER_UNIT
+        self.fig.set_size_inches(self.W * self.SCALE / 72, self.H * self.SCALE / 72)
         # An isolated rebuild must write beside its own inputs, even with shared drawing code.
         self.folder = FIG
         self.s = self.SCALE
         mpl.rcParams.update(
             {
                 "font.family": "Liberation Sans",
+                "font.size": 11.6 * self.s,
+                "axes.linewidth": self.s,
                 "text.color": INK,
                 "axes.labelcolor": INK,
                 "axes.edgecolor": INK,
@@ -358,13 +363,14 @@ def heatmaps(f, data):
     assert groups.to_dict() == {"AML": 28, "ALL": 17, "Control": 7}
     assert units.diagnosis.tolist() == ["AML"] * 28 + ["ALL"] * 17 + ["Control"] * 7
     w = half - 163
+    height = TILES["B"][3] - top - 130
     for x, kind in [(80, "Observed"), (half + 80, "Residual")]:
         # Each heatmap and both annotation strips share a single column index.
         mat = data.pivot(
             index="row", columns="column", values=kind.lower() + "_centered"
         )
         assert list(mat.columns) == units.column.tolist() and mat.notna().all().all()
-        ax = f.axes(x, top + 112, w, 482)
+        ax = f.axes(x, top + 112, w, height)
         ax.set_axis_off()
         ax.imshow(
             mat, cmap=DIVERGE, vmin=-5, vmax=5, aspect="auto", interpolation="none"
@@ -398,7 +404,7 @@ def heatmaps(f, data):
             ax.axvline(cut - 0.5, c="white", lw=1.45 * f.s)
         f.txt(x + w + 25, top + 99, "Δ", 12.4, True)
         for i, factor in enumerate(factors):
-            y = top + 112 + (i + 0.5) * 482 / len(factors)
+            y = top + 112 + (i + 0.5) * height / len(factors)
             f.label(x - 6, y, factor, 12.5, "normal", INK, "right")
             sig = TESTS[(TESTS.panel == "B") & (TESTS.endpoint == factor + " " + kind)]
             if len(sig):
@@ -677,7 +683,7 @@ def learning_curves(f, top):
     curves = read("subtype_curves")
     width = 148 + (f.W - BASE_WIDTH) / 2
     f.txt(791 + width / 2, top + 49, "Five-fold cross-validation", 12.9, True)
-    ax = f.plot(791, top + 82, width, 92)
+    ax = f.plot(791, top + 82, width, TILES["E"][3] - top - 130)
     ax.grid(axis="y", color=GRID, lw=0.65 * f.s)
     for key, label, color, style, marker in [
         ("training", "Training", TEAL, "-", "o"),
@@ -712,7 +718,7 @@ def learning_curves(f, top):
     ax.legend(
         frameon=False,
         ncol=2,
-        bbox_to_anchor=(0.5, 1.16),
+        bbox_to_anchor=(0.5, 1.13),
         loc="upper center",
         fontsize=10.7 * f.s,
         handlelength=1.55,
@@ -734,7 +740,7 @@ def prediction_scores(f, top, cases, metric):
         11,
     )
     starts = read("subtype_starts").set_index("sample")
-    ax = f.plot(left, top + 77, width, 100)
+    ax = f.plot(left, top + 77, width, TILES["E"][3] - top - 122)
     ax.spines["left"].set_visible(False)
     ax.axvline(0.5, ls=(0, (3, 3)), color=INK, lw=0.86 * f.s)
     for i, t in enumerate(cases.itertuples()):
@@ -762,22 +768,22 @@ def prediction_scores(f, top, cases, metric):
     )
     ax.tick_params(axis="y", length=0, labelsize=10.6 * f.s)
     ax.tick_params(axis="x", labelsize=10.5 * f.s, pad=1.4 * f.s)
-    f.swatch(left - 16, top + 203, "AML", RED, "o", 10.9)
-    f.txt(center, top + 203, "ALL score", 11.4)
-    f.swatch(f.W - 47, top + 203, "ALL", BLUE, "D", 10.9)
+    f.swatch(left - 16, TILES["E"][3] - 19, "AML", RED, "o", 10.9)
+    f.txt(center, TILES["E"][3] - 19, "ALL score", 11.4)
+    f.swatch(f.W - 47, TILES["E"][3] - 19, "ALL", BLUE, "D", 10.9)
 
 
 def architecture(f, top):
     f.txt(674, top + 49, "CpG network", 12.9, True)
-    ax = f.canvas(600, top + 60, 147, 67)
+    ax = f.canvas(600, top + 60, 147, 83)
     previous = None
     for x, n, h, c in [
-        (13, 17, 62, TEAL),
-        (61, 8, 55, SLATE),
-        (102, 4, 42, SLATE),
+        (13, 17, 77, TEAL),
+        (61, 8, 65, SLATE),
+        (102, 4, 49, SLATE),
         (138, 1, 0, PLUM),
     ]:
-        y = np.linspace(33 - h / 2, 33 + h / 2, n)
+        y = np.linspace(41 - h / 2, 41 + h / 2, n)
         if previous is not None:
             px, py = previous
             for value in py:
@@ -797,12 +803,12 @@ def architecture(f, top):
             lw=0.38 * f.s,
             zorder=3,
         )
-        f.txt(600 + x, top + 136, str(n), 11, True)
+        f.txt(600 + x, top + 153, str(n), 11, True)
         previous = x, y
-    f.txt(674, top + 154, "GSE280090", 11.8, True)
-    f.txt(674, top + 169, "25 AML  ·  11 B-ALL", 11.1)
-    f.txt(674, top + 187, "This Study", 11.8, True)
-    f.txt(674, top + 202, "3 AML  ·  6 ALL", 11.1)
+    f.txt(674, top + 174, "GSE280090", 11.8, True)
+    f.txt(674, top + 190, "25 AML  ·  11 B-ALL", 11.1)
+    f.txt(674, top + 210, "This Study", 11.8, True)
+    f.txt(674, top + 226, "3 AML  ·  6 ALL", 11.1)
 
 
 # The heatmap shows the joint model. The two dot plots use 17 separate fits.
@@ -890,7 +896,7 @@ def marker_evidence(f, cases):
 def single_marker_plots(f, names, y, h):
     left, top, right, _ = TILES["G"]
     single = read("subtype_single_metrics").set_index(["evaluation", "state"])
-    f.label(left + 36, top + 17, "One marker set at a time", 14.4, "bold")
+    f.label(left + 36, top + 17, "Single-set models", 14.4, "bold")
     f.rule(left + 10, right - 14, top + 32, TEAL, 1.2)
     f.swatch(left + 30, top + 47, "GSE280090", TEAL, "o", 11.1)
     f.swatch(left + 150, top + 47, "This Study", OCHRE, "D", 11.1)
@@ -961,8 +967,8 @@ def classifier_metrics(f, top):
     f.label(627, top + 17, "Performance", 14.4, "bold")
     f.rule(603, f.W - 14, top + 31, TEAL, 1.2)
     f.label(603, top + 45, "Classifier", 11.8, "bold")
-    pitch = 18
-    first = top + 57
+    first = top + 59
+    pitch = (TILES["H"][3] - first - 9) / len(methods)
     for i, (_, name) in enumerate(methods):
         f.label(
             603, first + pitch * (i + 0.5), name, 11.2, "bold" if not i else "normal"
