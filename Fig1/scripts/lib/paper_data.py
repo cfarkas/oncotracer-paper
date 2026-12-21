@@ -31,7 +31,8 @@ import paper_cohort
 def root_for(source,collection,sample=None):
  if collection=='ONT' and sample in paper_cohort.registered(PAPER):
   return PAPER/'oncotracer_outputs'/paper_cohort.PROJECT/'results'
- base=PAPER/'oncotracer_outputs' if source=='current' else Path(os.environ['BENCHMARK_ROOT'])
+ if source != 'current': raise ValueError('Use the study OncoTracer results')
+ base=PAPER/'oncotracer_outputs'
  if source=='current' and collection=='ONT' and sample is None and paper_cohort.completed(PAPER):
   return paper_cohort.coverage_view(PAPER)
  return base/PROJECTS[collection]/'results'
@@ -197,7 +198,7 @@ def profiles(source):
  with gzip.open(DATA/'genome_profiles.tsv.gz','wt',newline='') as h:
   w=csv.writer(h,delimiter='\t');w.writerow(['library_id']+[f"chr{x['chrom']}:{x['start_0based']+1}-{x['end_0based']}" for x in windows])
   for row,m in zip(matrix,meta):w.writerow([m['library_id']]+['NA' if not np.isfinite(v) else f'{v:.6g}' for v in row])
- write_json(PROV/'profiles.json',{'created_utc':dt.datetime.now(dt.timezone.utc).isoformat(),'source_mode':source,'status':'PREVIEW: current resumed runs' if source=='current' else 'Benchmark data; final validation required','inputs':inputs,'display':'Autosomal hg38, 1 Mb windows; overlap-weighted median of refined bins; at least 50% of each window covered by finite source bins; missing and unassessable shown grey.','events':'Retained current pipeline events, not display thresholds; overlapping event spans unioned for burden. 1-based inclusive event coordinates converted to half-open for union.','window_count':len(windows),'assessable_libraries':sum(r['assessment']=='assessable' for r in summaries)})
+ write_json(PROV/'profiles.json',{'created_utc':dt.datetime.now(dt.timezone.utc).isoformat(),'source_mode':source,'status':'Study OncoTracer results','inputs':inputs,'display':'Autosomal hg38, 1 Mb windows; overlap-weighted median of refined bins; at least 50% of each window covered by finite source bins; missing and unassessable shown grey.','events':'Retained current pipeline events, not display thresholds; overlapping event spans unioned for burden. 1-based inclusive event coordinates converted to half-open for union.','window_count':len(windows),'assessable_libraries':sum(r['assessment']=='assessable' for r in summaries)})
  export_ont_broad(source,meta,windows,offsets)
  print('Prepared profiles:',len(meta),'libraries;',sum(r['assessment']=='assessable' for r in summaries),'assessable;',len(all_events),'retained autosomal events.')
 
@@ -230,6 +231,6 @@ def export_ont_broad(source,meta,windows,offsets):
 
 
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('step',choices=['metadata','profiles']);p.add_argument('--source',choices=['current','benchmark'],default='current');a=p.parse_args()
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('step',choices=['metadata','profiles']);p.add_argument('--source',choices=['current'],default='current');a=p.parse_args()
  globals()[a.step](a.source)
 if __name__=='__main__':main()

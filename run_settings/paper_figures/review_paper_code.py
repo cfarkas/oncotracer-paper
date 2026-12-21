@@ -16,7 +16,7 @@ OUTPUT=PAPER/"run_settings/paper_code_review"
 LANG={".py":"Python",".sh":"Shell",".bash":"Shell",".R":"R",".r":"R",".ipynb":"Notebook",".nf":"Nextflow",".pl":"Perl",".cpp":"C++",".awk":"awk"}
 EXTERNAL={"env",".venv","venv","site-packages","dist-packages","raw_data","oncotracer_outputs","oncotracer_v6_3","oncotracer_v7",
           "pod5_env","conda-meta","node_modules",".git","__pycache__","tools","cache","inputs","references",
-          "work","vendor","third_party","pkgs",".nextflow","share","lib64","conda","software","dist","artifacts"}
+          "work","vendor","third_party","pkgs",".nextflow","share","lib64","conda","software","dist","artifacts","cleanup_records"}
 SKIP_PREFIX=("dorado-runtime","dorado_runtime","pytorch-","ont-fast5","patched_neuro","oncotracer-v","oncotracer_v","native-v","htslib-")
 ARCHIVED = {"archive", "history", "historial", "baseline", "cleanup_records", "retired",
             "resource_usage", "v5_scheduler_20261119", "provenance", "presentation_snapshots",

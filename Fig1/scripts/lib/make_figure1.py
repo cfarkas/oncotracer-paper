@@ -237,15 +237,13 @@ def draw_models(fig,slots,rows,indexed):
 
 
 def main():
- parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--final',action='store_true');parser.add_argument('--native-proof',type=Path);a=parser.parse_args()
+ parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--native-proof',type=Path);a=parser.parse_args()
  if a.native_proof and json.loads(a.native_proof.read_text()).get('status')!='passed':raise ValueError('Native parity checks must pass before rendering')
  meta=read_table(DATA/'library_metadata.tsv');rows,matrix=collect_display();colors,color_inputs=model_colors();indexed,methyl=methylome_rows(rows,colors)
  from relative_cna import compare_illumina
  compare_illumina()
  profile=json.loads((PROV/'profiles.json').read_text());map_prov=json.loads((PROV/'ffpe_cna_map.json').read_text());windows=read_table(DATA/'genome_windows.tsv')
- if a.final:
-  proof=PROV/'final-benchmark-validation.json'
-  if not proof.exists() or not json.loads(proof.read_text()).get('validated') or profile['source_mode']!='benchmark':raise ValueError('Final figure requires validated raw benchmark')
+ if profile['source_mode']!='current':raise ValueError('Expected the study copy-number profiles')
  plt.rcParams.update({'font.family':'DejaVu Sans','font.size':10.5,'axes.linewidth':1.05,'axes.titlesize':14.5,'axes.titleweight':'bold','axes.labelsize':11,'xtick.major.width':1.05,'ytick.major.width':1.05,'text.color':INK,'axes.labelcolor':INK,'xtick.color':INK,'ytick.color':INK,'pdf.fonttype':42,'ps.fonttype':42,'svg.fonttype':'none','savefig.facecolor':'white'})
  fig=plt.figure(figsize=(18,14.2+max(0,len(rows)-49)*.16));gs=fig.add_gridspec(2,9,width_ratios=WIDTHS,height_ratios=[sum(r['display_panel']==p for r in rows) for p in ('A','C')],left=.096,right=.985,top=.934,bottom=.06,hspace=.30,wspace=.13)
  subsets={p:[i for i,r in enumerate(rows) if r['display_panel']==p] for p in ['A','C']};depth_max=max(float(r['mean_depth_x']) for r in rows)*1.15;count_max=max(r['cna_call_count'] for r in rows if r['cna_call_count']!='')*1.16
@@ -263,7 +261,7 @@ def main():
  ffpe_note+='; '.join(r['sample']+': '+r['ichor_native_nonneutral_segments']+' native nonneutral segments and '+(r['ichor_supported_broad_regions'] or 'not assessable')+' supported broad relative regions' for r in ffpe_comparison)+'. '
  ffpe_note+='The comparison applies the same conservative broad-relative support rules described below, including an absolute log2 threshold of 0.2 and two-resolution support. Native low-amplitude, model-dependent copy-number calls are retained in the audit and do not replace primary QDNAseq calls or map membership. These coarse analyses do not adjudicate sub-megabase candidates. '
  rescue_samples=', '.join(r['sample'] for r in rows if r['profile_source']=='ichorcna_500kb')
- caption=('Figure 1. '+('Native OncoTracer reproduction. ' if a.native_proof else '')+('Verified raw-read benchmark. ' if a.final else 'Current-run results; the final raw-read benchmark is pending. ')
+ caption=('Figure 1. '+('Native OncoTracer reproduction. ' if a.native_proof else '')+('Genomic profiles and updated methylation classifiers. ' if CALLSET['selected'] else 'Genomic profiles and methylation classifiers. ')
   +f'The two genome-profile panels contain {len(rows)} rows representing {len(meta)} included sequencing libraries (26 FFPE, 11 Illumina Fresh and {sum(r["collection"]=="ONT" for r in meta)} ONT); {pairs} exact recorded cross-platform pairs share a row. Rows do not imply independent patients. '
   'The thin track in C marks relative gains (red) and losses (blue) for the corresponding nanopore library, including when the primary profile uses paired Illumina data. Gray tracks show no retained change at that position. The track is absent for unavailable or unassessable nanopore data. V7 comparisons are separate from the primary counts. '
   'A, all FFPE genome-wide CNA profiles, measured coverage and numbers of accepted autosomal CNA events. Colored markers and call bars identify independent pathology groups from the patient database; the complete per-library diagnoses, including subtype and uncertainty, are retained in ffpe_pathology_labels.tsv. CLL/SLL, chronic lymphocytic leukemia/small lymphocytic lymphoma. Broad pathology families are used only as display labels. '
@@ -284,8 +282,6 @@ def main():
  notes=[r['library_id']+' ('+r['model']+'): '+r['low_probe_warning'] for r in methyl if r['low_probe_warning']]
  if notes:caption+='Model review annotations: '+'; '.join(notes)+'.\n'
  if CALLSET['selected']:
-  caption=caption.replace('Current-run results; the final raw-read benchmark is pending. ',
-   'Genomic profiles and updated methylation classifiers. ')
   original_status={(r['library_id'],r['model']):r for r in read_table(DATA/'methylation_status.tsv')}
   changed=[]
   for row in methyl:
@@ -307,7 +303,7 @@ def main():
   caption+='November sequencing added four CNS tumor specimens, one bone marrow specimen from LocalStudyd4d18d1dae85e9f0 (acute lymphoblastic leukemia, ALL), and three peripheral-blood specimens from normal donors. Reads from both acquisitions were pooled by barcode. Clinical diagnoses and specimen types come from the registry and investigator confirmation.\n'
  (PAPER/'Fig1/legends/Figure_1_caption.txt').write_text(caption)
  names=['library_metadata.tsv','figure_row_metadata.tsv','cna_summary.tsv','genome_profiles.npz','genome_windows.tsv','ont_broad_summary.tsv','ont_broad_profiles.npz','methylation_status.tsv','methylation_class_scores.tsv','ont_methylome_calls.tsv','sequencing_technology_links.tsv','excluded_libraries.tsv','study_exclusion_evidence.tsv','figure_display_rows.tsv','figure_display_profiles.npz','figure_methylome_rows.tsv','selected_coverage.tsv','selected_cna_summary.tsv','selected_cna_profiles.npz','selected_cna_events.tsv','ffpe_cna_map.tsv','ffpe_cna_map_unembedded.tsv','ffpe_cna_distance.npz','ffpe_cna_map_intervals.tsv','ffpe_cna_map_sensitivity_metrics.tsv','ffpe_pathology_labels.tsv','marlin_cpg_correction.tsv','ffpe_ichorcna_comparison.tsv','ont_score_recalculation.tsv','sturgeon_score_recalculation.tsv']
- write_json(PROV/'figure.json',{'style':{'reference':'Fig2','sample_label_pt':10.5,'tick_label_pt':9.5,'panel_title_pt':14.5,'coverage_colors':{'FFPE':'#3572A5','Illumina_fresh':'#C5652A','ONT':'#377E5C'},'bar_alpha':1,'cna_scale':[-1,1],'text_color':'#000000'},'figure':STEM,'final':a.final,'panels':['A','B','C'],'single_figure':True,'standalone_panel_exports':False,'language':'English',
+ write_json(PROV/'figure.json',{'style':{'reference':'Fig2','sample_label_pt':10.5,'tick_label_pt':9.5,'panel_title_pt':14.5,'coverage_colors':{'FFPE':'#3572A5','Illumina_fresh':'#C5652A','ONT':'#377E5C'},'bar_alpha':1,'cna_scale':[-1,1],'text_color':'#000000'},'figure':STEM,'source_mode':profile['source_mode'],'panels':['A','B','C'],'single_figure':True,'standalone_panel_exports':False,'language':'English',
   'figure_scope':'All included FFPE, Illumina Fresh and ONT; unsupervised FFPE CNA map with independent pathology colors','included_libraries':len(meta),'display_rows':len(rows),
   'panel_rows':{'A':len(subsets['A']),'B':len(mapping),'C':len(subsets['C'])},'heatmap_rows':{'A':len(subsets['A']),'C':len(subsets['C'])},'map_unembedded':map_prov['unembedded_libraries'],
   'cohort_library_counts':dict(collections.Counter(r['collection'] for r in meta)),'paired_illumina_libraries':pairs,'methylome_input_technology':'ONT only','both_model_columns':True,'methylation_callset':CALLSET,

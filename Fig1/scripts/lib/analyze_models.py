@@ -7,7 +7,7 @@ from paper_data import PAPER,DATA,PROV,read_table,table,write_json,sha,stamp
 from model_scope import model_eligible,exclusion_reason,sturgeon_eligible
 
 def main():
- parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--source',choices=['current','benchmark'],default='current');args=parser.parse_args()
+ parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--source',choices=['current'],default='current');args=parser.parse_args()
  meta={r['library_id']:r for r in read_table(DATA/'library_metadata.tsv')};root=PAPER/'analyses/Fig1/methylation';plan=json.loads((root/'run_plan.json').read_text()) if (root/'run_plan.json').exists() else {'commands':[]}
  scores=[];status=[];beds=[];inputs=[]
  input_rows=read_table(root/'input_inventory.tsv') if (root/'input_inventory.tsv').exists() else []

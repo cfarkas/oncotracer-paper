@@ -7,10 +7,22 @@ source "$FIG1_BUILD_ROOT/scripts/lib/common.sh"
 FIG1_BUILD_MODE=${1:---verify-only}
 case "$FIG1_BUILD_MODE" in
  --help|-h)
-   printf '%s\n' 'Usage: bash make_figure1.sh [--verify-only|--resume|--oncotracer --verify-only|--status|--full]' 'Default: run 00 through 07 using checksum-verified completed analyses.' '--resume: also run a missing correction stage.' '--oncotracer --verify-only: verify native OncoTracer parity in analyses/Fig1; no second Fig1 export.'
+   printf '%s\n' 'Usage: bash make_figure1.sh [--verify-only|--resume|--oncotracer --verify-only|--status|--full]' 'Default: run 00 through 07 using checksum-verified completed analyses.' '--resume or --full: run any missing correction stages.' '--oncotracer --verify-only: check the native OncoTracer results.' '--status: show the last validated run.'
    exit 0 ;;
  --oncotracer) shift; exec "$FIGURE_PYTHON" "$SCRIPT_DIR/lib/reproduce_with_oncotracer.py" "$@" ;;
- --full|--status|--start-analyses) exec bash "$PAPER_ROOT/reproduce_figure1.sh" "$@" ;;
+ --full) FIG1_BUILD_MODE=--resume ;;
+ --status)
+   exec "$FIGURE_PYTHON" - "$PAPER_ROOT/analyses/Fig1/work-status.json" <<'PY'
+import json, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+if not path.is_file():
+    raise SystemExit("No validation record yet. Run bash Fig1/make_figure1.sh --verify-only")
+report = json.loads(path.read_text())
+for key in ("updated_utc", "figure", "validation_status", "included_libraries", "display_rows"):
+    print(key, report[key])
+PY
+   ;;
  --verify-only|--resume) ;;
  --draft) FIG1_BUILD_MODE=--verify-only ;;
  *) printf 'Unknown option: %s\n' "$FIG1_BUILD_MODE" >&2; exit 2 ;;

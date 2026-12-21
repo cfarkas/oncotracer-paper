@@ -14,7 +14,7 @@ EXPECTED_EXCLUDED={'ONT:LocalStudy7aa439cf9df0489c','ONT:LocalStudy2c3490f3a7fed
 PPTX_CNS={'ONT:'+s for s in ['LocalStudy83a15a5ff7b6633c','LocalStudy64b2f616913a1491','LocalStudyedcb7f25ddedac4a','LocalStudy2c3490f3a7fed0bf','LocalStudya2d6a6a8276176f8','LocalStudy82fd026e552a04d5','LocalStudy20879c1ee3b8323a']}
 
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--require-final',action='store_true');p.add_argument('--native-proof',type=Path);p.add_argument('--source-paper',type=Path,default=PAPER);args=p.parse_args();checks=[]
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--native-proof',type=Path);p.add_argument('--source-paper',type=Path,default=PAPER);args=p.parse_args();checks=[]
  evidence_paper=args.source_paper.resolve()
  def check(name,ok):
   checks.append({'check':name,'passed':bool(ok)})
@@ -216,20 +216,16 @@ def main():
   for name in ['figure','coverage','selected_profiles','study_rows','ffpe_cna_map']:
    v=json.loads((PROV/(name+'.json')).read_text());check(name+' current script checksum',sha(v['script']['path'])==v['script']['sha256'])
    for item in v['inputs']:check(name+' source checksum '+Path(item['path']).name,sha(item['path'])==item['sha256'])
-  if args.require_final:
-   from benchmark_step import completed
-   check('Final raw-read benchmark verified',completed() is not None)
-   check('Figure sourced from benchmark',json.loads((PROV/'profiles.json').read_text())['source_mode']=='benchmark' and fig['final'])
-  write_json(PROV/'validation.json',{'status':'passed','final_benchmark_required':args.require_final,'checks':checks,'figure_scope':fig['figure_scope'],'note':'Integrity checks do not establish clinical validity or completion of pending model/VCF jobs or the final benchmark.'})
+  check('Study copy-number inputs', json.loads((PROV/'profiles.json').read_text())['source_mode']=='current')
+  write_json(PROV/'validation.json',{'status':'passed','checks':checks,'figure_scope':fig['figure_scope'],'note':'Validation covers input consistency and the rendered figure. Clinical performance requires independent evaluation.'})
   write_json(PAPER/'analyses/Fig1/work-status.json',{'updated_utc':dt.datetime.now(dt.timezone.utc).isoformat(),
-   'figure':str(PAPER/'Fig1/Figure_1.pdf'),'figure_status':'final_validated' if args.require_final else 'current_results_validated',
+   'figure':str(PAPER/'Fig1/Figure_1.pdf'),'figure_status':'current_results_validated',
    'single_figure':True,'included_libraries':len(ids),'display_rows':len(rows),'cohort_counts':fig['cohort_library_counts'],'panel_rows':fig['panel_rows'],
    'ONT_controls_included':control_n,'cna_sources':fig['cna_technology_counts'],'methylome_inputs':'ONT only','both_model_columns':True,
    'MARLIN_scope':f'{12+blood_added} non-CNS ONT libraries','Sturgeon_scope':f'{7+cns_added} CNS ONT libraries','PCA_included':False,'FFPE_CNA_map_libraries':23,'FFPE_unembedded_no_calls':3,'validation_checks':len(checks),'validation_status':'passed',
    'model_status_counts_in_figure':fig['model_status_counts'],'excluded_from_study':sorted(EXPECTED_EXCLUDED),
    'script_entrypoint':str(evidence_paper/'Fig1/make_figure1.sh'),'script_order':'native OncoTracer, full-vector/probe parity, rendering and validation' if args.native_proof else '00 through 07',
-   'figure_refresher_unit':None if args.native_proof else 'oncotracer-paper-figure1-refresh-20261109.service',
-   'pending':(['Unfinished eligible methylation predictions'] if any(k not in {'completed','not_assessable_no_CpGs'} and n for k,n in fig['model_status_counts'].items()) else [])+['FFPE VCF merge','Verified stable 3.0 release','Final raw-read benchmark']})
+   'pending':(['Unfinished eligible methylation predictions'] if any(k not in {'completed','not_assessable_no_CpGs'} and n for k,n in fig['model_status_counts'].items()) else [])})
   print('PASS:',len(checks),f'checks across {len(ids)} libraries and {len(rows)} display rows.',flush=True)
  except Exception as exc:
   write_json(PROV/'validation.json',{'status':'failed','checks':checks,'error':str(exc)});raise

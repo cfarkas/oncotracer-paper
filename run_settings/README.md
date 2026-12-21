@@ -83,6 +83,12 @@ To repeat the measurements, follow the steps for the figure you need. Several fi
 
 Figure 1 reuses verified runs. See [the pipeline guide](https://cfarkas.github.io/oncotracer/) for sequencing analysis. Figure 7 in the paper uses the complete public series. To repeat the combined Figure 4 and 8 analysis with OncoTracer 8, use `bash run_settings/v8_release/reproduce_cohort.sh` in an environment with [OncoTracer installed](https://cfarkas.github.io/oncotracer/cohort/).
 
+### Shared analyses
+
+* **Figure 4 and S3–S4** use the same blood and brain estimates. Run Figure 4 once to build all three. The [blood models](../Fig4/blood_strategies/) estimate the fractions of 17 reference cell states. The [brain analysis](../Fig4/cns_fine/analyze.py) fits two brain atlases. The [mixture benchmark](../Fig4/constrained_benchmark/benchmark.py) checks each method against known proportions.
+* **Figure 7** pools four sequencing runs from the same four public tumors. For the published version use `python3 Fig7/scripts/update_public.py complete`. To redraw it from the saved tables, run `FIG7_OUTPUT=Fig7/updates/complete bash Fig7/make_figure7.sh`.
+* **Figure 8** uses the [cell fractions and marker sites](../Fig8/composition/) to estimate how much of the measured signal the cell mixture can explain. The [study command](../Fig8/make_figure8.sh) also runs the subtype comparison and writes the source workbook.
+
 ### Where the binding regions come from
 
 Figures 7 and 8 use experimental ChIP-seq peaks from Cistrome DB distributed with [SCRIPro](https://doi.org/10.1093/bioinformatics/btae466). [The reference builder](../Fig7/scripts/atlas.py) excludes predicted motif tracks and keeps 1 kb windows supported by at least two tracks for the same factor. It removes windows used for cell fraction estimation.

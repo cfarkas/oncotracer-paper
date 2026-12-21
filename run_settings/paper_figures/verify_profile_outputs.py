@@ -64,9 +64,6 @@ def verify(folder, stem, letters):
                 if p.suffix in {".py", ".sh", ".tsv", ".md", ".R"}
             )
         )
-        files.extend(
-            sorted(p for p in (FIG / "literature").iterdir() if p.suffix in {".py", ".md", ".csv"})
-        )
         files.extend(sorted(proof.glob("hic_ranges*.json")))
         files.extend(sorted((FIG / "position_results").glob("*.tsv")))
         for name in [

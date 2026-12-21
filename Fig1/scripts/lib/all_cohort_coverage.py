@@ -32,6 +32,6 @@ def prepare(source,workers=8):
   'selected_ont':sum(r['sequencing_technology']=='ONT' for r in output)})
  print('Prepared measured fold coverage for',len(output),'figure rows.',flush=True)
 if __name__=='__main__':
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',choices=['current','benchmark'],default='current');p.add_argument('--workers',type=int,default=8);a=p.parse_args()
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',choices=['current'],default='current');p.add_argument('--workers',type=int,default=8);a=p.parse_args()
  if not 1<=a.workers<=8:p.error('--workers must be 1–8')
  prepare(a.source,a.workers)

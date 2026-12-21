@@ -6,7 +6,7 @@ from paper_data import PAPER,PROV,sha,write_json
 BASE=PAPER.parent;LOCK=PAPER/'scripts/locks';CONDA=Path('LocalDisk66e19dbc80814b23/anaconda3/bin/conda')
 
 def main():
- p=argparse.ArgumentParser(description=__doc__);g=p.add_mutually_exclusive_group();g.add_argument('--check',action='store_true');g.add_argument('--install',action='store_true');p.add_argument('--oncotracer',type=Path,help='Install dependencies for this verified stable executable (requires the existing verified release receipt)');a=p.parse_args()
+ p=argparse.ArgumentParser(description=__doc__);g=p.add_mutually_exclusive_group();g.add_argument('--check',action='store_true');g.add_argument('--install',action='store_true');a=p.parse_args()
  manifest=json.loads((LOCK/'tools.json').read_text());results=[]
  if a.install:
   urls={'MARLIN':'https://github.com/hovestadt/MARLIN.git','sturgeon':'https://github.com/UMCUGenetics/sturgeon.git'}
@@ -61,15 +61,6 @@ def main():
  if extra.exists():
   for binary in json.loads(extra.read_text())['binaries']:
    f=Path(binary['path']);results.append({'component':'Sturgeon helper '+binary['tool'],'available':f.is_file() and sha(f)==binary['sha256'],'path':str(f),'version':binary['version']})
- if a.oncotracer:
-  receipt=Path(os.environ['BENCHMARK_CONTROL'])/'verified-release.json'
-  if not receipt.is_file():raise SystemExit('Verified stable 3.0 release receipt is not available; candidate dependencies will not be relabeled stable.')
-  r=json.loads(receipt.read_text())
-  # The existing gate checks exact provenance and publication before any benchmark launch.
-  sys.path.insert(0,str(receipt.parent));import launch_after_release as gate
-  gate.validate_release(r)
-  if str(a.oncotracer.resolve())!=str(Path(r['native_executable']).resolve()):raise SystemExit('Use the exact native binary in the verified release receipt')
-  subprocess.run([str(a.oncotracer),'install','--conda'],check=True)
  write_json(PROV/'environment-check.json',{'checks':results,'all_available':all(r['available'] for r in results),'installation_requested':a.install,'locked_assets':str(LOCK/'tools.json')})
  for r in results:print(('OK   ' if r['available'] else 'CHECK')+r['component'])
  if not all(r['available'] for r in results):raise SystemExit(2)

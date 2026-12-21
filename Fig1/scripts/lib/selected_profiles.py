@@ -82,4 +82,4 @@ def prepare(source, native_rescue=None):
   'outputs':[stamp(DATA/f) for f in ['selected_cna_summary.tsv','selected_cna_profiles.npz','selected_cna_events.tsv']]})
  print('Selected CNA sources:',dict(collections.Counter(r['sequencing_technology'] for r in summary)),'; primary assessable:',sum(r['primary_cna_assessment']=='assessable' for r in summary),'/',len(summary),flush=True)
 if __name__=='__main__':
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',choices=['current','benchmark'],default='current');p.add_argument('--native-rescue',type=Path);a=p.parse_args();prepare(a.source,a.native_rescue)
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',choices=['current'],default='current');p.add_argument('--native-rescue',type=Path);a=p.parse_args();prepare(a.source,a.native_rescue)
