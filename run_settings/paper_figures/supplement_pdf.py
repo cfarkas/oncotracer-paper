@@ -1,4 +1,4 @@
-"""Combine the six supplementary figures and their external legends without rasterizing artwork."""
+"""Combine the seven supplementary figures and their external legends without rasterizing artwork."""
 
 from html import escape
 from pathlib import Path
@@ -50,13 +50,13 @@ def main():
     with TemporaryDirectory(dir=OUTPUT.parent) as tmp:
         path = Path(tmp) / OUTPUT.name
         with pdf.open() as book:
-            fields = [add_figure(book, i) for i in range(1, 7)]
+            fields = [add_figure(book, i) for i in range(1, 8)]
             book.set_toc([[1, label, i] for i, (label, _) in enumerate(fields, 1)])
-            book.set_metadata({"title": "OncoTracer | Supplementary Figures 1–6"})
+            book.set_metadata({"title": "OncoTracer | Supplementary Figures 1–7"})
             book.subset_fonts()
             book.save(path, garbage=4, deflate=True)
         with pdf.open(path) as check:
-            assert len(check) == 6
+            assert len(check) == 7
             for page, (_, legend) in zip(check, fields):
                 assert normalized(legend) in normalized(page.get_text()), page.number + 1
                 assert page.get_xobjects(), page.number + 1

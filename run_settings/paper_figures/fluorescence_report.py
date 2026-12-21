@@ -87,7 +87,8 @@ def relative_view(groups):
     """Plot the actual Table 6 rows in field order, including values below background."""
     columns = ["section", "sample", "series", "field", "nucleus_id", "marker", "relative_mfi",
                "corrected_mfi", "field_median_mfi", "marker_clipped_fraction", "complete_pair"]
-    data = pd.read_csv(PAPER / "Supplementary_Tables/Supp_Table6.csv", usecols=columns)
+    data = pd.read_csv(PAPER / "Supplementary_Tables/Supp_Table6.csv", usecols=columns,
+                       dtype={"complete_pair":"boolean"})
     data = data[data.section == "stain_nuclei"]
     assert len(data) == 1021 and data.marker_clipped_fraction.eq(0).all()
     fig = plt.figure(figsize=(12.5, 6.65), facecolor="white")

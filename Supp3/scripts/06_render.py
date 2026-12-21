@@ -25,8 +25,9 @@ from score import FULL,EXTERNAL,UNSEEN,CONSENSUS
 from benchmark_figures import ACRONYMS, CLASS_PANELS, blood_shortlist, cns_comparison, companion_directory, export_figure
 from input_workflow import PAGE_HEIGHT, PAGE_WIDTH, area, label, training_design, workflow_examples, diagram_inputs
 import model_diagrams as art
-from matplotlib.colors import LinearSegmentedColormap
-from run_settings.paper_figures.supplement_style import INK, MUTED, text_color
+from run_settings.paper_figures.supplement_style import (
+    FONT, INK, MUTED, RULE, TEAL, RUST, PURPLE, HEAT, brace, key, text_color,
+)
 from learning_curves import read_histories
 import detection_figure
 import transformer_results as followup
@@ -43,8 +44,6 @@ def stamp(path):
 
 
 BOUNDS = dict(A=[0,0,648,325], B=[0,325,648,530], C=[0,530,648,751], D=[0,751,648,886])
-F1 = LinearSegmentedColormap.from_list("F1",["#f0f6fd","#bdd8f4","#6697d4","#174882"])
-ERROR = LinearSegmentedColormap.from_list("error",["#fff6eb","#ffdab4","#f49245","#aa3c08"])
 CALIBRATION = PAPER / 'analyses/eb50_calibration/source_data/performance.tsv'
 NAMES = {
     'encoder_decoder':'Encoder–decoder', 'BRM':'Bayesian read mixture',
@@ -58,7 +57,8 @@ NAMES = {
 def heading(ax,panel,title):
     y=BOUNDS[panel][1]
     label(ax,6,y+11,panel,14.5,weight='bold',gid='panel-'+panel)
-    label(ax,26,y+11,title,11.7,weight='bold')
+    label(ax,26,y+11,title,11.5,weight='bold')
+    ax.plot([6,642],[y+22]*2,c=RULE,lw=.72,solid_capstyle='butt',gid='rule-'+panel)
 
 
 def design_panel(fig,d,example,features):
@@ -80,10 +80,14 @@ def curves(fig,canvas,traces,displayed,features):
             if not data.empty:
                 charts.append((method,stage,metric,title,data))
     y=BOUNDS['B'][1]
+    canvas.plot([453,470],[y+11]*2,color=INK,lw=1.25)
+    label(canvas,475,y+11,'Final fit',8.8)
+    canvas.add_patch(Rectangle((521,y+7),16,8,fc='#dde4e6',ec='#acbcc1',lw=.5))
+    label(canvas,542,y+11,'Range across folds',8.8)
     art.training_schemes(canvas,features,y+25)
     assert [c[0] for c in charts]==['encoder_decoder']*3+['bulk_vae','blood_region_transformer']
     tracks=[(6,114),(120,114),(234,114),(348,147),(495,147)]
-    colors=[art.BLUE]*3+[art.ORANGE,art.VIOLET]
+    colors=[TEAL]*3+[RUST,PURPLE]
     for i,(method,stage,metric,title,data) in enumerate(charts):
         final=data[data.partition.eq('final')].sort_values('epoch')
         folds=data[data.partition.ne('final')].groupby('epoch').value.agg(['min','max'])
@@ -96,7 +100,7 @@ def curves(fig,canvas,traces,displayed,features):
         a.fill_between(folds.index,folds['min'],folds['max'],fc='#dde4e6',ec='#acbcc1',lw=.5).set_gid('fold-range-'+key)
         a.plot(final.epoch,final.value,c=colors[i],lw=1.42)[0].set_gid('trace-'+key)
         a.plot(final.epoch.iloc[-1],final.value.iloc[-1],'o',ms=2.7,c=colors[i],clip_on=False)
-        label(canvas,x+width/2-5,y+107,title,8.4,align='center')
+        label(canvas,x+width/2-5,y+107,title,8.45,weight='bold',align='center')
         pad=max(.015,(data.value.max()-data.value.min())*.09)
         a.set_ylim(data.value.min()-pad,data.value.max()+pad)
         end=int(data.epoch.max())
@@ -110,10 +114,28 @@ def curves(fig,canvas,traces,displayed,features):
 
 def score_cell(ax,x,y,width,h,v,field,tag,bold):
     f1=field=='macro_f1'
-    fill=F1(float((v-.4)/.6)) if f1 else ERROR(float(1-v/65))
+    # Both metrics use S4's scale with darker fills for better performance.
+    fill=HEAT(float(v if f1 else 1-v/100))
     ax.add_patch(Rectangle((x,y-h/2),width,h,facecolor=fill,ec='white',lw=.6))
     label(ax,x+width/2,y,f'{v:.3f}' if f1 else f'{v:.2f}',9.0,
           weight='bold' if bold else 'normal',align='center',color=text_color(fill),gid=tag)
+
+
+def score_keys(ax, y):
+    # The endpoints are shared by both tables. Error is in percentage points.
+    for x, title, low, high in [(363,'Macro F1','0','1'), (542,'Error (pp)','100','0')]:
+        label(ax,x-27,y,title,8.6,weight='bold',align='right')
+        label(ax,x-5,y,low,8.3,align='right')
+        key(ax,x,y-3.4,84,6.8)
+        label(ax,x+89,y,high,8.3)
+
+
+def frame(ax, x, y, width, height):
+    ax.add_patch(Rectangle((x,y),width,height,facecolor='none',edgecolor=INK,lw=.72,zorder=2))
+
+
+def selected_method(ax, x, y):
+    ax.plot(x,y,'o',color=TEAL,ms=4.8,mec='none')
 
 
 def blood_scores(ax,summary,decision,displayed):
@@ -124,12 +146,12 @@ def blood_scores(ax,summary,decision,displayed):
     tests=['outer_pooled', EXTERNAL, UNSEEN]
     methods=[m for m in displayed if m!=decision['blood']]+[decision['blood'],'EB50_temperature']
     top=BOUNDS['C'][1]
-    selected=methods.index(decision['blood'])
-    ax.add_patch(Rectangle((6,top+76+17*selected),224,17,fc=art.LILAC,ec="none"))
+    score_keys(ax,top+11)
     for j,(field,title) in enumerate([('macro_f1','Macro F1 ↑'),('mean_TV_pp','Mean fraction error (pp) ↓')]):
         x=236+j*205
-        ax.add_patch(Rectangle((x,top+26),198,17,fc=art.TINT[j],ec="none"))
-        label(ax,x+99,top+34.5,title,9.6,weight='bold',color=art.HUE[j],align='center')
+        label(ax,x+99,top+32.5,title,9.6,weight='bold',align='center')
+        brace(ax,ax.transData,x+1,x+197,top+42,-2.25,lw=.62)
+        frame(ax,x,top+76,198,17*len(methods))
         for k,(test,t) in enumerate(zip(tests,('Three folds','GSE35069','GSE184269'))):
             row=tab.loc[(decision['blood'],test)]
             label(ax,x+33+66*k,top+53,t,8.6,weight='bold',align='center')
@@ -138,13 +160,15 @@ def blood_scores(ax,summary,decision,displayed):
             y=top+84.5+i*17
             chosen=m==decision['blood']
             if j==0:
-                color=art.VIOLET if chosen else INK
-                label(ax,10,y,NAMES[m],9.1,weight='bold' if chosen else 'normal',color=color)
+                if chosen:
+                    selected_method(ax,10,y)
+                label(ax,18,y,NAMES[m],9.1,weight='bold' if chosen else 'normal')
                 label(ax,224,y,ACRONYMS.get(m,'Tuned EB50'),8.7,align='right',weight='bold' if chosen else 'normal',
-                      color=color,gid='blood-abbr-'+m if m!='EB50_temperature' else 'tuned-method')
+                      gid='blood-abbr-'+m if m!='EB50_temperature' else 'tuned-method')
             for k,test in enumerate(tests):
                 score_cell(ax,x+66*k,y,66,17,tab.at[(m,test),field],field,f'blood-{field}-{test}-{m}-value',chosen)
-    label(ax,10,top+53,'Method',9.2,weight='bold')
+    label(ax,18,top+53,'Method',9.2,weight='bold')
+    ax.plot([6,230],[top+76+len(methods)*17]*2,c=INK,lw=.55)
     label(ax,224,top+66,'Mixtures',8.4,align='right',color=MUTED)
     ax.plot([6,230],[top+75]*2,c=INK,lw=.62)
 
@@ -152,13 +176,16 @@ def blood_scores(ax,summary,decision,displayed):
 def brain_scores(ax,summary,decision):
     heading(ax,'D','Brain cell fractions in simulated mixtures')
     top=BOUNDS['D'][1]
+    selected_method(ax,551,top+11)
+    label(ax,559,top+11,'Figure 4 method',8.8,weight='bold')
     table=summary.set_index(['panel','partition','method'])
-    for x,t in [(10,'Reference atlas'),(120,'Cell types'),(185,'Mixtures'),(245,'Method')]:
-        label(ax,x,top+34,t,9.1,weight='bold',align='left' if x in (10,245) else 'center')
+    for x,t in [(10,'Reference atlas'),(120,'Cell types'),(185,'Mixtures'),(253,'Method')]:
+        label(ax,x,top+34,t,9.1,weight='bold',align='left' if x in (10,253) else 'center')
     for i,t in enumerate(['Macro F1 ↑','Error (pp) ↓']):
         x=441+99*i
-        ax.add_patch(Rectangle((x,top+26),99,17,fc=art.TINT[i],ec='none'))
-        label(ax,x+49.5,top+34.5,t,9.4,weight='bold',align='center',color=art.HUE[i])
+        label(ax,x+49.5,top+34.5,t,9.4,weight='bold',align='center')
+    frame(ax,441,top+45,198,80)
+    ax.plot([441,639],[top+85]*2,c='white',lw=1.3)
     for k,(atlas,key) in enumerate([('Tian','Tian7'),('Zhou','Zhou38')]):
         bottom=top+65+40*k
         methods=cns_comparison(decision['CNS'],decision['CNS_development_mean_TV_pp'])
@@ -172,9 +199,9 @@ def brain_scores(ax,summary,decision):
             y=bottom-10+20*j
             selected=method==decision['CNS']
             if selected:
-                ax.add_patch(Rectangle((239,y-9.5),195,19,fc=art.LILAC,ec="none"))
-            label(ax,245,y,{'NNLS_depth':'Depth-weighted NNLS','QP_simplex':'Constrained least squares'}[method],
-                  9.1,weight='bold' if selected else 'normal',color=art.VIOLET if selected else INK,gid=f'brain-{key}-{method}')
+                selected_method(ax,245,y)
+            label(ax,253,y,{'NNLS_depth':'Depth-weighted NNLS','QP_simplex':'Constrained least squares'}[method],
+                  9.1,weight='bold' if selected else 'normal',gid=f'brain-{key}-{method}')
             for col,field in enumerate(['macro_f1','mean_TV_pp']):
                 score_cell(ax,441+col*99,y,99,20,row[field],field,f'atlas-{key}-{method}-{field}-value',selected)
     ax.plot([6,434],[top+125]*2,color=INK,lw=.49)
@@ -219,7 +246,7 @@ def main():
     traces.to_csv(trace_file, index=False, sep='\t', float_format='%.12g')
     example, matrix, example_sources, blood_predictions = workflow_examples(paper, run, design)
     features, artwork_sources = diagram_inputs(paper,run,design,example)
-    with plt.rc_context({'font.family':'Liberation Sans','text.color':INK,
+    with plt.rc_context({'font.family':FONT,'text.color':INK,
                          'axes.labelcolor':INK,'xtick.color':INK,'ytick.color':INK}):
         fig=plt.figure(figsize=(W,H))
         canvas=design_panel(fig,design,example,features)
@@ -258,13 +285,13 @@ def main():
         f"Reference profiles supplied methylation probabilities. Coverage maps from {design['coverage_masks']} clinical nanopore libraries supplied the covered regions, CpG counts and estimated read depth. "
         "The encoder–decoder (ED) estimates each subtype fraction by multiplying its lineage fraction by its share within the lineage. "
         "The Bayesian read mixture (BRM) fits modified and total CpG counts to cell-type profiles. Filled dots mark modified calls in three example regions. "
-        "Purple bars show the 17 predicted fractions. EB50 averages ED and BRM per type. Stacked bars show the GSE184269 mixture nearest the median error. Percentages refer to naïve CD8 T cells. "
+        "Teal and rust bars show the 17 ED and BRM estimates, respectively. EB50 averages ED and BRM per type. Stacked bars show the GSE184269 mixture nearest the median error. Percentages refer to naïve CD8 T cells. "
         "(B) ED reconstructs methylation from reference profiles and a learned correction. The bulk variational autoencoder (bVAE) uses ED, least-squares estimates and four summary features. "
         "Cross-attention (XAttn) links cell-type queries to observed regions. Numbers give layer sizes. Lines show final fits and gray bands span three outer folds. Loss scales differ. "
         "(C) Three grouped folds and GSE35069 informed selection. The 576 test mixtures used six held-out GSE184269 donors, separate from inner validation in A. Macro F1 averages cell-type F1 at a 5% detection threshold over 14, four and five represented types, respectively. "
         "Fraction error in percentage points (pp) is half the summed absolute error across all 17 types. Tuning rescales both components before averaging. "
         "(D) Brain mixtures combined cell-type methylation profiles at known DNA fractions within each atlas. Both methods weight by depth. The constrained fit enforces a unit sum during fitting. Nonnegative least squares (NNLS) estimates are normalized afterward. "
-        "Purple method labels indicate Figure 4 choices. Darker blue denotes higher F1 and darker orange lower error. Supplementary Figure 4 reports detection counts."
+        "Teal dots and bold labels mark the methods used in Figure 4. In both tables darker shading indicates higher F1 or lower error. Supplementary Figure 4 reports detection counts."
     ]
     cap.write_text(caption[0]+'\n')
     links={'Supplementary_Figure_3.pdf':'Single-page PDF','Supplementary_Figure_3.svg':'Vector figure','../Supplementary_Tables/Supp_Table9.csv':'Method scores (Supplementary Table 9)',

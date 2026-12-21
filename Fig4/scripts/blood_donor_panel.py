@@ -213,8 +213,9 @@ def draw(fig, title_size, all_comparison, diagnoses):
 
     label(.035, top-.12, "G  Acute lymphoblastic leukemia versus controls", title_size,
           gid="all-donor-heading", va="top")
+    n = donors.groupby("group")["sample"].nunique()
     label(.035, top-.70,
-          "Estimated reference DNA per donor (%)", 15)
+          f"Estimated reference DNA (%)    ·    Patients ({n['ALL']}) + controls ({n['control']})", 15)
     handles = [Line2D([], [], ls="", marker=marker, mec="black", mfc="black",
                       ms=6.8 if marker=="D" else 8.4, label=name.replace("Peripheral blood / bone marrow","Blood / marrow"))
                for name, marker in SPECIMEN_MARKERS.items()]

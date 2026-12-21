@@ -503,6 +503,7 @@ def drawing_bounds(node):
 
 
 def workflow_checks(check,nodes,words,ren,summary,decision):
+    from input_workflow import MIXTURE_COLORS
     page_width,page_height=np.array(ren['canvas_inches'])*72
     check('S3 has separate training, learning, blood and atlas panels',
           ren['panels']==list('ABCD') and page_height/page_width <= 1.6
@@ -543,13 +544,15 @@ def workflow_checks(check,nodes,words,ren,summary,decision):
             ("BRM",predictions["BRM"][idx]),("estimated",p[idx])]
     for m,vector in series[1:3]:
         heights=[drawing_bounds(nodes[f"allocation-{m}-{k}"])[[1,3]] for k in range(len(vector))]
-        check(f"All 17 purple bars reproduce the {m} prediction",
+        check(f"All 17 fraction bars reproduce the {m} prediction",
               np.allclose(np.diff(heights,axis=1).ravel()/47,vector,atol=1e-7)
               and np.allclose(ex["components"][m],vector,atol=1e-7))
     dominant=np.argsort(-y[idx],kind='stable')[:3]
     rest=np.setdiff1d(np.arange(len(types)),dominant)
     for j,group in enumerate([*[np.array([i]) for i in dominant],rest]):
-        color=palette.loc[types[group[0]],'color'].lower() if j<3 else '#bcbab7'
+        color=MIXTURE_COLORS[j].lower()
+        check('Mixture color key '+str(j), ex['groups'][j]['color'].lower()==color
+              and 'fill: '+color in nodes[f'mixture-key-{j}'].find('{*}path').get('style'))
         name=palette.loc[types[group[0]],'display_label'] if j<3 else 'Other types'
         check('Printed mixture legend maps state group '+str(j),visible(nodes,f'mixture-group-{j}')==name)
         for source,vector in series:

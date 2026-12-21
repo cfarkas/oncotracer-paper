@@ -145,9 +145,9 @@ def main():
     verify_scores()
     stamp = json.loads((FIG / "provenance/subpanels.json").read_text())
     assert stamp["source_sha256"] == sha(FIG / "Supplementary_Figure_6.pdf")
-    assert [x["panel"] for x in stamp["panels"]] == list("ABCDEFG")
+    assert [x["panel"] for x in stamp["panels"]] == list("ABCDEFGH")
     assert {p.stem for p in (FIG / "subpanels").glob("*.pdf")} == {
-        "Supplementary_Figure_6_" + s for s in "ABCDEFG"
+        "Supplementary_Figure_6_" + s for s in "ABCDEFGH"
     }
     text = subprocess.check_output(
         ["pdftotext", "-layout", FIG / "Supplementary_Figure_6.pdf", "-"], text=True
@@ -164,7 +164,8 @@ def main():
             "GSE280090",
             "GSE237874",
             "This Study",
-            "ONT Open Data",
+            "Public EPI2ME",
+            "Patients (9) + controls (7)",
             "EB50",
         )
     )
@@ -173,11 +174,27 @@ def main():
     svg = (FIG / "Supplementary_Figure_6.svg").read_text()
     for sid in data("all_signature")["sample"]:
         assert f'id="marker-{sid}"' in svg and f">{sid}</text>" in svg
+    source=FIG.parent/"Fig6/source_data"
+    marker=pd.read_table(source/"flow_markers.tsv")
+    primary=marker[marker.origin.isin(["AML","ALL"]) & marker["sample"].isin(["LocalLocal2a9e7f04d339fba9","LocalStudy6f449086d666035d","LocalStudy581b0c2270ee518b","LocalStudy3298ea3d4d3e2f97","LocalStudya5b177f093cfd0fa"])]
+    scan=pd.read_table(source/"flow_sensitivity.tsv")
+    scan=scan[scan["sample"].isin(primary["sample"])]
+    assert len(primary)==15 and len(scan)==60 and set(scan.max_negative_positive_percent)=={.05,.1,1.,5.}
+    assert not scan.duplicated(["sample","marker","max_negative_positive_percent"]).any()
+    np.testing.assert_allclose(scan.positive_percent_parent,100*scan.n_positive/scan.n_parent)
+    plot = subprocess.check_output(["pdftotext","-layout", FIG/"subpanels/Supplementary_Figure_6_H.pdf","-"],text=True)
+    assert all(word in plot for word in ("LocalLocal2a9e7f04d339fba9", "ALL", "AML", "Positive singlets", "LocalStudy6f449086d666035d"))
+    for row in primary.itertuples():
+        ref=scan[(scan["sample"]==row.sample)&(scan.marker==row.marker)].sort_values("max_negative_positive_percent")
+        assert ref.n_parent.eq(row.n_total_singlets).all() and ref.n_positive.is_monotonic_increasing
+        assert ref.n_positive.iloc[0]==row.n_positive and f"{row.positive_percent_parent:.2f}" in plot
+        assert f'id="flow-{row.sample}-{row.marker}"' in svg
     words = text + (FIG / "Supplementary_Figure_6_legend.txt").read_text()
     assert not any(k in words for k in ("4mC", "6mA", "four marks"))
     files = sorted(
         [
             *OUT.glob("*.tsv"),
+            source/"flow_markers.tsv",source/"flow_sensitivity.tsv",
             *(FIG / "scripts").glob("*.py"),
             FIG.parent / "Fig5/scripts/cpg_reads.cpp",
             FIG.parent / "Fig5/scripts/tf_positions.cpp",
@@ -193,7 +210,7 @@ def main():
         libraries=27,
         blood_donors=16,
         paired_neuronal_donors=7,
-        panels=list("ABCDEFG"),
+        panels=list("ABCDEFGH"),
         external_sha256={
             name: sha(FIG.parent / "analyses/external_methylomes/results" / f"{name}.tsv")
             for name in ("markers", "split")

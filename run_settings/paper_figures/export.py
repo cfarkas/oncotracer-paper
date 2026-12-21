@@ -13,7 +13,7 @@ from legends import manuscript_legend
 PAPER = Path(__file__).resolve().parents[2]
 DPI = 300
 PANELS = {"Fig1": "ABC", "Fig2": "ABCDE", "Fig3": "ABCDE", "Fig4": "ABCDEFG", "Fig5":"ABCDEFGHIJ", "Fig6":"ABCDEFGHIJK",
-          "Supp1": None, "Supp2": "ABCD", "Supp3": "ABCD", "Supp4": "ABCD", "Supp5": "ABCDEFG", "Supp6":"ABCDEFG"}
+          "Supp1": None, "Supp2": "ABCD", "Supp3": "ABCD", "Supp4": "ABCD", "Supp5": "ABCDEFG", "Supp6":"ABCDEFGH"}
 TITLE_SIZE = {"Fig1": 20, "Fig2": 14.5, "Fig3": 21, "Fig4": 25,
               "Supp1": 14, "Supp2": 14.5, "Supp3": 14.5, "Supp4": 14.5}
 

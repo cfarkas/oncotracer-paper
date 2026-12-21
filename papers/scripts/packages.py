@@ -57,25 +57,8 @@ def prepare():
     for journal in JOURNALS:
         target = OUT / journal
         copytree(OUT / ABSTRACT.parent, target / ABSTRACT.parent, dirs_exist_ok=True)
-        if journal == "Bioinformatics":
-            note = """Internal review copy, 14 December 2026
-
-Bioinformatics
-The editable long-form manuscript and its PDF include six main figures. The separate Figures directory contains the full PDF artwork. Supplementary_Figures.pdf contains six figures with their legends. Supplementary_Tables.zip contains the workbook, twelve CSV files and a guide.
-
-Confirm the article category, length and current journal requirements before submission. The authors still need to supply the histology in Figure 6F and confirm the declarations, ethics, funding, data access and code availability. Review the coded study material and permissions before sharing.
-"""
-        else:
-            note = (ARCHIVE / journal / "Author_review.txt").read_text()
-            note = note.replace("13 December 2026", "14 December 2026")
-        note = (
-            note.strip()
-            + """
-
-The Graphical_Abstract directory contains the standalone artwork and its legend. The internal reading copy in dossiers opens with the graphical abstract. Do not submit this checklist.
-"""
-        )
-        (target / "Author_review.txt").write_text(note)
+        # The manuscript formatter owns the current figure count and panel names.
+        copy2(PAPER / journal / "Author_review.txt", target / "Author_review.txt")
     print("Prepared separate artwork and editable manuscripts for three journals.")
 
 

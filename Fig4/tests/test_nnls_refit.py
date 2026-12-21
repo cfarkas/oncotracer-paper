@@ -25,7 +25,7 @@ class ReferenceFitChecks(unittest.TestCase):
             self.assertAlmostEqual(pred.sum(),1,places=10)
 
     def test_true_constraint_differs_from_posthoc_normalization(self):
-        x=LocalContactc6196780dc96db6a([.2,.3,.5])+.09
+        x=self.A@np.array([.2,.3,.5])+.09
         unconstrained,_,_=m.fit(self.stats,x,self.n,"refit_NNLS")
         constrained,_,_=m.fit(self.stats,x,self.n,"refit_simplex")
         self.assertFalse(np.allclose(unconstrained,constrained,atol=1e-4))

@@ -9,6 +9,8 @@
 !*.R
 !/.gitignore
 !/README.md
+!/run_settings/README.md
+!/run_settings/paper_figures/figure4_style.json
 !/sources.tsv
 **/raw_data/
 **/work/
@@ -23,3 +25,10 @@
 **/outputs/
 **/logs/
 **/dossiers/
+
+# Only the example code belongs in Git.
+/.example-env/
+/demo/
+!/analyses/external_methylomes/figure8_inputs.json
+/GSE280090/
+!/run_settings/paper_figures/manuscript_sources/publication_metadata.json

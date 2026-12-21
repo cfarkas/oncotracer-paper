@@ -1,7 +1,8 @@
-"""Build the two journals' local review packages from the same validated artwork and data."""
+"""Build the three journals' local review packages from the same validated artwork and data."""
 
 from hashlib import sha256
 from pathlib import Path
+import publication_figures as platesrc
 import shutil
 import subprocess
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -10,6 +11,7 @@ PAPER = Path(__file__).resolve().parents[2]
 NAR = PAPER / "dossiers/previous_targets/NAR"
 GR = PAPER / "Genome_Research"
 GB = PAPER / "Genome_Biology"
+BIO = PAPER / "Bioinformatics"
 TABLES = PAPER / "Supplementary_Tables"
 SUPPLEMENT = PAPER / "dossiers/OncoTracer_supplementary_figures.pdf"
 
@@ -42,19 +44,25 @@ def archive(path, files, check_size=True):
 
 
 def tables():
-    full = [TABLES / "Contents.txt", WORKBOOK, *[table(i) for i in range(1,13)]]
+    full = [TABLES / "Contents.txt", WORKBOOK, *platesrc.BOOKS, *[table(i) for i in range(1,13)]]
     archive(GR / "Supplemental_Tables.zip", full)
     archive(GB / "Additional file 2.zip", full)
+    shutil.copyfile(GB / "Additional file 2.zip", BIO / "Supplementary_Tables.zip")
 
 
 def figures():
-    for folder in (GB, GR):
+    for folder in (GB, GR, BIO):
         (folder / "Figures").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SUPPLEMENT, GB / "Additional file 1.pdf")
+    shutil.copyfile(SUPPLEMENT, BIO / "Supplementary_Figures.pdf")
+    for ext in ("docx", "pdf"):
+        manuscript = PAPER / f"OncoTracer_Bioinformatics.{ext}"
+        shutil.copyfile(manuscript, BIO / manuscript.name)
     assert (GB / "Additional file 1.pdf").stat().st_size < 20_000_000
-    for i in range(1, 7):
-        source = PAPER / f"Fig{i}/Figure_{i}.pdf"
+    for i in platesrc.MAIN:
+        source = platesrc.artwork(i)
         shutil.copyfile(source, GR / "Figures" / source.name)
+        shutil.copyfile(source, BIO / "Figures" / source.name)
         target = GB / "Figures" / source.name
         if source.stat().st_size < 10_000_000:
             shutil.copyfile(source, target)

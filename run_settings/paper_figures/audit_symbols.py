@@ -5,6 +5,7 @@ import csv
 import hashlib
 import json
 from pathlib import Path
+import publication_figures as platesrc
 import re
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -40,9 +41,9 @@ def manuscript(path):
 def figures(approved):
     result = {}
     for prefix, stem in (('Fig', 'Figure'), ('Supp', 'Supplementary_Figure')):
-        for n in range(1, 7):
+        for n in (platesrc.MAIN if prefix == "Fig" else range(1, 8)):
             label = prefix + str(n)
-            with pdf.open(ROOT / label / f'{stem}_{n}.pdf') as document:
+            with pdf.open(platesrc.folder(label) / f'{stem}_{n}.pdf') as document:
                 page = document[0]
                 genes = set()
                 factors = set()
@@ -54,7 +55,7 @@ def figures(approved):
                             tokens = set(TOKEN.findall(text))
                             if span['flags'] & 2:
                                 genes.update(tokens)
-                            elif label in ('Fig5', 'Fig6'):
+                            elif label in ('Fig5', 'Fig6', 'Fig7', 'Fig8'):
                                 factors.update(tokens.intersection(approved))
                 assert genes <= approved, (label, genes - approved)
                 result[label] = dict(gene_labels=sorted(genes), factor_or_marker_labels=sorted(factors))
@@ -67,6 +68,8 @@ def figures(approved):
         loci = {r['gene'] for r in csv.DictReader(file, delimiter='\t')}
     assert loci == set(result['Fig6']['gene_labels'])
     assert not {'MBP','ZBTB5'}.intersection(result['Fig5']['factor_or_marker_labels'])
+    loci = {r["nearest_TSS"] for r in platesrc.rows("annotated_blocks") if r["segmental_duplication"] == "False"}
+    assert loci == set(result["Fig7"]["gene_labels"])
     return result
 
 

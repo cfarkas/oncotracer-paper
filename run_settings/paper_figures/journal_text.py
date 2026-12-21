@@ -11,7 +11,7 @@ LAB = (
 )
 NAR_TITLE = "Low-pass nanopore sequencing reveals cell composition and methylation at regulatory motifs"
 GB_TITLE = (
-    "Low-pass nanopore sequencing profiles copy number, cell composition and motif methylation in cancer"
+    "Low-pass nanopore sequencing captures copy number, cell composition and reproducible methylation at transcription factor motifs in cancer"
 )
 
 NAR_ABSTRACT = (
@@ -43,7 +43,7 @@ GB_ABSTRACT = {
         "87.0% recall at a 5% threshold. Five of 17 reference types had positive examples. "
         "Methylation differed between motif centers and flanking DNA for 648 of 754 profiles in blood "
         "and marrow. Of these, 630 replicated in 38 independent leukemias. No individual motif center "
-        "passed correction across 6,032 disease comparisons. At 0.03×, the mean macro F1 for cell fractions changed from 78.7% to 73.5% for acute lymphoblastic leukemia versus controls and from 78.3% to 84.2% for acute myeloid leukemia versus controls after adding public cases to training. Only three local donors had myeloid leukemia."
+        "passed correction across 6,032 disease comparisons. Adjacent CpGs changed state less often at reference binding sites than in flanks for 123 of 149 factors. A methylation score correlated with blast percentage by flow cytometry in B-cell acute lymphoblastic leukemia (n = 10, ρ = 0.84, q = 0.012). Variation among reference samples precluded estimation of tumor purity."
     ),
     "Conclusions": (
         "Retaining native methylation calls extends shallow cancer genome profiling to cellular composition "
@@ -94,7 +94,8 @@ STUDY = (
 REAGENTS = (
     "We used native nanopore sequencing for modification calls and Illumina sequencing for short-read "
     "comparisons. Primary leukemia cultures used methylcellulose followed by StemSpan medium. Fluorescence "
-    "imaging used a Leica microscope with antibodies against ZEB1, ZEB2, IBA-1 or glial fibrillary acidic "
+    "imaging used a Leica microscope with antibodies against ZEB1, ZEB2, CD20, CD3, Ki-67, MYC, actin, "
+    "IBA-1 or glial fibrillary acidic "
     "protein (GFAP) and the nuclear stain 4′,6-diamidino-2-phenylindole (DAPI)."
 )
 RESOURCES = (
@@ -104,7 +105,7 @@ RESOURCES = (
     "external annotations. Binding was not measured in the clinical specimens."
 )
 STATISTICS = (
-    "We treated each donor or case as the unit of inference in patient comparisons. Repeated read draws "
+    "Clinical comparisons used the participant identified by study code as the unit of analysis. Repeated read draws "
     "and synthetic mixtures assessed sampling variability conditional on the available profiles. For each "
     "cell type, precision equals true positives divided by all positive calls, recall equals true positives "
     "divided by known positives, and F1 is their harmonic mean. Specificity is the proportion of known "
@@ -175,13 +176,38 @@ ALT = {
         "The final row compares seven blood cell types in acute lymphoblastic leukemia and controls."
     ),
     5: (
-        "Methylation profiles dip or peak around predicted regulatory sites. Aligned reads show variation "
-        "across donors. None of the individual disease contrasts at motif centers passes the full correction."
+        "Methylation at predicted regulatory sites differed from nearby DNA in blood and marrow "
+        "from nine patients with leukemia and seven controls. None of the individual disease contrasts at motif centers passes the full correction."
+    ),
+    8: (
+        "Two methylation scores for LocalStudy6f449086d666035d illustrate the normal and leukemia reference scales. Independent AML blasts score higher than normal progenitors. "
+        "Public B-ALL scores correlate with flow cytometry blast percentages, and AML scores with aspirate blast percentages. "
+        "Using the sample’s own cell fractions instead of shuffled fractions and retaining precursor states reduce prediction error. "
+        "Paired heatmaps and violins show eight factors with subtype differences before and after accounting for composition. "
+        "At EBF1 the residual site-minus-flank difference is −1.73 percentage points. The site-only residual is inconclusive."
+    ),
+    7: (
+        "Five-CpG patterns on single reads illustrate two of six candidate regions. A scatterplot compares "
+        "changes between adjacent CpGs near reference binding sites in study specimens and four public "
+        "tumors. Heatmaps show cell groups and reference states."
     ),
     6: (
         "The upper row shows marrow with a chromosome 21 gain and lower relative depth on 3q. The lower "
         "row shows a central nervous system tumor with higher relative depth on chromosomes 9 and 18. "
-        "Each culture image has a magnified inset. Boxplots show background-corrected fluorescence for each stain. "
+        "Each marrow image row shows the DAPI, green and red channels alongside the merged image. The bars show the percentages with high and low fluorescence for each marker and scan. The CNS read heatmaps link promoter and CTCF modification. "
+        "The CNS culture images include magnified insets. Boxplots show background-corrected fluorescence. "
         "Dots represent nuclei or surrounding rings with no saturated pixels in the measured antibody channel."
     ),
 }
+
+COHORT_LINK = "(https://doi.org/10.5281/zenodo.25469261)"
+COHORT_REFERENCE = (
+    "We repeated the cell fraction estimates and binding-region comparisons with the cohort command "
+    "in OncoTracer v8.0.0 (commit 45f17d9) using cohort reference v1 "
+    f"{COHORT_LINK}. "
+    "Across 27 study libraries and 36 public profiles, the largest absolute change in an estimated "
+    "blood fraction was below 0.005 percentage points. All 882 measured and residual contrasts "
+    "retained their significance status at a false discovery rate of 5%. "
+    "The study scripts are held in the private cfarkas/oncotracer-paper repository. "
+    "They include an example that reproduces the 294 public comparisons using GSE280090."
+)

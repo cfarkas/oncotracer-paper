@@ -1,5 +1,6 @@
 """Create Genome Research review proofs with figures near their first citations."""
 
+import csv
 import json
 import re
 import subprocess
@@ -125,19 +126,19 @@ class GenomeResearch(Article):
 
     def software(self):
         self.h("Software availability", 2)
+        self.p(copy.COHORT_REFERENCE)
         self.p(
             "OncoTracer v6.3.1 produced the primary profiles. The compare-cna command in v7.0.0 produced "
             "the secondary comparison with blood controls. The original event counts were retained. "
             "Source code and versioned executables are available at https://github.com/cfarkas/oncotracer/releases. "
-            "The versioned container is carlosfarkas/oncotracer:7.0.0. The analysis scripts for the "
-            "study-specific benchmarks and figures require a separate archived deposit."
+            "The secondary comparison used the container carlosfarkas/oncotracer:7.0.0."
         )
 
     def declarations(self):
         self.h("Data access")
         self.p(
             "Public reference and replication series are listed in Supplemental Methods with their "
-            "accessions. Supplemental Tables 1–12 contain data for each figure. The responsible institution "
+            "accessions. The table archive contains Supplemental Tables 1–12 and source workbooks for Figures 7 and 8 and Supplemental Figure 7. The responsible institution "
             "holds the study sequences and clinical records. A controlled-access accession or a secure "
             "reviewer link for the newly generated human data remains to be provided."
         )
@@ -150,7 +151,18 @@ class GenomeResearch(Article):
         p.add_run(copy.ROLES)
 
     def main_text(self):
-        paragraphs = ARTICLE.read_text().strip().split("\n\n")
+        # Panel 6F has different denominators for the membrane and nuclear stains.
+        article = ARTICLE.read_text()
+        with (PAPER / "Fig6/source_data/marrow_intensity.tsv").open() as f:
+            measurements = list(csv.DictReader(f, delimiter="\t"))
+        for row in measurements:
+            key = row["marker"]
+            if key == "ZEB2":
+                key += "-" + row["series"].split("-")[0]
+            count = f"{row['high_n']} of {row['n']} ({float(row['high_pct']):.1f}%)"
+            assert "{" + key + "}" in article
+            article = article.replace("{" + key + "}", count)
+        paragraphs = article.strip().split("\n\n")
         self.front()
         for i, block in enumerate(paragraphs[1:], 1):
             if block.startswith("### "):
@@ -188,8 +200,8 @@ class GenomeResearch(Article):
         self.front()
         self.p(
             "This file gives the complete methods, numerical results and sensitivity analyses for "
-            "Figures 1–6 and Supplemental Figures 1–6. Tables 1 and 2 appear in the main article. "
-            "The index to Supplemental Tables 1–12 accompanies the comma-separated files."
+            "Figures 1–8 and Supplemental Figures 1–7. Tables 1 and 2 appear in the main article. "
+            "The table archive includes an index, Supplemental Tables 1–12 and source data for Figures 7 and 8 and Supplemental Figure 7."
         )
         # Reuse the detailed paragraphs after editorial corrections and preserve all numeric measurements.
         src = Document(GB / "OncoTracer_Genome_Biology.docx")
@@ -209,7 +221,7 @@ class GenomeResearch(Article):
                 if (
                     not s
                     or p.style.name == "LegendText"
-                    or s.startswith("Supplementary Figures 1–6 accompany")
+                    or s.startswith("Supplementary Figures 1–7 accompany")
                 ):
                     continue
                 if p.style.name == "Heading 2":
@@ -274,9 +286,9 @@ def checklist():
         CHECK
         + """
 Genome Research
-The proposed category is Research. The initial PDF includes editable-source tables and six full figures near their first citations. The Word file contains the same legends and inline artwork. Supplemental_Material.pdf combines the full methods and results with the six supplemental figures. The table index accompanies 12 CSVs and the figure workbook in Supplemental_Tables.zip. Supplemental_Text.docx is the editable source. Do not submit duplicate files.
+The proposed category is Research. The initial PDF includes editable-source tables and eight full figures near their first citations. The Word file contains the same legends and inline artwork. Supplemental_Material.pdf combines the full methods and results with the seven supplemental figures. The table index accompanies 12 CSVs, the table workbook and separate workbooks for Figures 7 and 8 and Supplementary Figure 7 in Supplemental_Tables.zip. Supplemental_Text.docx is the editable source. Do not submit duplicate files.
 
-Finalize controlled data access and reviewer links before submission. Prepare a cover letter addressing significance, data deposits, nomenclature, language-model use and permissions. Confirm production length, artwork requirements and print colors after the outstanding histology has been supplied. Manuscript proof pages are not typeset journal pages.
+Finalize controlled data access and reviewer links before submission. Prepare a cover letter addressing significance, data deposits, nomenclature, language-model use and permissions. Check production length, artwork dimensions and print colors. Manuscript proof pages are not typeset journal pages.
 
 https://genome.cshlp.org/ifora_overview
 https://genome.cshlp.org/ifora_mssubmission

@@ -10,6 +10,9 @@ PAPER=Path(__file__).resolve().parents[2]
 PY=str(PAPER/"Fig4/env/bin/python")
 OUT=PAPER/"run_settings/paper_code_review"
 COMMANDS={
+ "Fig7":[["env","FIG7_OUTPUT=Fig7/updates/complete","bash","Fig7/make_figure7.sh"]],
+ "Fig8":[["bash","Fig8/make_figure8.sh"]],
+ "Supp7":[["bash","Supp7/make_supp7.sh"]],
  "Fig1":[["bash","Fig1/06_make_figure1.sh"],["bash","Fig1/07_validate_figure1.sh"]],
  "Fig2":[["bash","Fig2/make_figure2.sh"]],
  "Fig3":[["bash","Fig3/make_figure3.sh","--render-only"]],
@@ -30,7 +33,8 @@ def digest(p):
 
 
 def inspect(folder,start):
-    d=PAPER/folder;n=''.join(c for c in folder if c.isdigit())
+    d=PAPER/('Fig7/updates/complete' if folder=='Fig7' else folder)
+    n=''.join(c for c in folder if c.isdigit())
     stem=("Supplementary_Figure_" if folder.startswith("Supp") else "Figure_")+n
     files=[d/(stem+ext) for ext in [".pdf",".png","_legend.txt"]]
     panels=sorted((d/"subpanels").glob("*.pdf"))
@@ -68,7 +72,14 @@ def main():
             COMMANDS[name][0].append("--render-only")
     if set(names)-COMMANDS.keys():parser.error("Unknown figure: "+", ".join(sorted(set(names)-COMMANDS.keys())))
     if args.legends_only:
-        refresh_legends(names)
+        static = set(names) & {"Fig7","Fig8","Supp7"}
+        # The pooled and profile plates each have a separately maintained caption.
+        if set(names)-static:
+            refresh_legends([name for name in names if name not in static])
+        for name in static:
+            folder=PAPER/("Fig7/updates/complete" if name=="Fig7" else name)
+            caption,=folder.glob("*_legend.txt")
+            if not caption.read_text().strip():raise ValueError(caption)
         return
     # Supp3 writes Supp4 in the same render; its validation also pins the scientific inputs used by Fig4.
     if "Supp3" in names and "Supp4" in names:
@@ -79,7 +90,7 @@ def main():
     elif "Supp4" in names:
         # This path checks S3 pixel for pixel without republishing its files.
         assert "--supp4-only" in COMMANDS["Supp4"][0]
-    ordering=["Fig1","Fig2","Fig3","Supp1","Supp2","Supp3","Supp4","Fig4","Supp5","Supp6","Fig5","Fig6"]
+    ordering=["Fig1","Fig2","Fig3","Supp1","Supp2","Supp3","Supp4","Fig4","Supp5","Supp6","Fig5","Fig6","Fig7","Fig8","Supp7"]
     names=[name for name in ordering if name in names]
     OUT.mkdir(exist_ok=True);(OUT/"logs").mkdir(exist_ok=True)
     start_supp=None
@@ -92,7 +103,8 @@ def main():
                 subprocess.run(command,cwd=PAPER,stdout=log,stderr=subprocess.STDOUT,check=True)
         record=inspect(name,start_supp if name=="Supp4" and start_supp else start)
         record.update(commands=COMMANDS[name],started=start,completed=time.time())
-        (OUT/(name+".json")).write_text(json.dumps(record,indent=2)+"\n")
+        receipt = OUT/("logs" if name in {"Fig7","Fig8","Supp7"} else ".")/(name+".json")
+        receipt.write_text(json.dumps(record,indent=2)+"\n")
         print(name,"verified",flush=True)
     if names:
         # Assemble the twelve figure tables only after rendering the selected panels.

@@ -1,0 +1,13 @@
+{
+  "width_inches": 24.4,
+  "font": "DejaVu Sans",
+  "panel_title_pt": 25,
+  "grid": "#E8EAED",
+  "blood": "#2876A8",
+  "cns": "#B34F89",
+  "control": "#007F73",
+  "consensus": "#8064A2",
+  "orange": "#CF5D36",
+  "missing": "#D4DADD",
+  "sequential_anchors": [[0.0, "#fbfbff"], [0.1, "#bbd1fb"], [0.26, 0.17], [0.44, 0.32], [0.60, 0.53], [0.80, 0.73], [1.0, 0.93]]
+}

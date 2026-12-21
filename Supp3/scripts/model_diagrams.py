@@ -5,11 +5,11 @@ from matplotlib.colors import to_rgb
 from input_workflow import label
 from benchmark_figures import ACRONYMS
 
-INK = "#101417"
-BLUE, ORANGE, VIOLET = "#1261aa", "#c05811", "#7032a1"
-ICE, PEACH, LILAC = "#e4f0fa", "#fbe6d6", "#f0e9f6"
-TINT = [ICE, PEACH, LILAC]
-HUE = [BLUE, ORANGE, VIOLET]
+from run_settings.paper_figures.supplement_style import INK, TEAL, RUST, PURPLE, RULE
+
+# Layer shading uses the same three hues as the learning curves in B.
+TEAL_LAYERS = ("#b8dddc", "#65afb6", TEAL)
+EDGE = "#12485d"
 REFERENCES = ["https://www.embedded.com/understanding-convolutional-neural-networks/",
               "https://www.nature.com/articles/s41567-019-0648-8/figures/1"]
 
@@ -51,26 +51,27 @@ def mesh(ax,xs,counts,cy,spacing,radius,colors):
 
 
 def profiles(ax,x,y,ref,w=41,h=41):
-    for j,shade in enumerate(("#bad4f2","#86b0e3")):
-        sheet(ax,x+8*j,y-j*2,w,h,15,shade,"#315589")
-    sheet(ax,x+16,y-4,w,h,15,"#225cb4","#254f84",ref)
+    for j,shade in enumerate(TEAL_LAYERS[:2]):
+        sheet(ax,x+8*j,y-j*2,w,h,15,shade,EDGE)
+    sheet(ax,x+16,y-4,w,h,15,TEAL,EDGE,ref)
 
 
 def output_hist(ax,x,y,pred,key):
     # The y axis spans 0–100% identically in the two component distributions.
     baseline=y+19
     ax.plot([x,x+61],[baseline]*2,lw=.9,c="black")
+    fill = RUST if key == "BRM" else TEAL
     for i,p in enumerate(pred):
-        bar=Rectangle((x+1+3.5*i,baseline-47*p),2.8,47*p,ec="black",lw=min(.48,10*p),fc=VIOLET)
+        bar=Rectangle((x+1+3.5*i,baseline-47*p),2.8,47*p,ec=INK,lw=min(.38,10*p),fc=fill)
         bar.set_gid(f"allocation-{key}-{i}")
         ax.add_patch(bar)
 
 
 def reference_row(ax, d, art):
     """Separate the source of methylation values from the source of sequencing depth."""
-    for x, title, color in [(10, "Sorted blood cells", BLUE), (233, "Nanopore coverage", ORANGE),
-                            (396, "Simulated blood DNA mixtures", BLUE)]:
-        label(ax, x, 34, title, 10.8, weight="bold", color=color)
+    for x, title in [(10, "Sorted blood cells"), (233, "Nanopore coverage"),
+                     (396, "Simulated blood DNA mixtures")]:
+        label(ax, x, 35, title, 10.4, weight="bold")
 
     profiles(ax, 10, 80, art["ref"], 35, 38)
     label(ax, 68, 51, f"{d['profiles']} methylation profiles", 9.2, weight="bold", gid="blood-reference-count")
@@ -79,15 +80,15 @@ def reference_row(ax, d, art):
     label(ax, 68, 96, f"{d['donor_groups']} donor groups + {d['study_blocks']} whole studies", 8.6, gid="blood-split-units")
     center(ax, 219, 74, "+", 18)
 
-    sheet(ax, 233, 79, 49, 33, 11, "#e47626", "#a34d15", art["masks"], "observed-maps")
+    sheet(ax, 233, 79, 49, 33, 11, RUST, "#82341f", art["masks"], "observed-maps")
     label(ax, 289, 56, f"{d['coverage_masks']} clinical maps", 9, weight="bold", gid="coverage-pattern-count")
     label(ax, 289, 73, "Covered CpGs", 8.9)
     label(ax, 289, 88, "and read depth", 8.9)
     arrow(ax, 362, 74, 386, 74, 10, width=1.4)
 
     label(ax, 396, 51, "Each cell type contributes a known fraction of the DNA", 8.8, gid="mixture-input")
-    for i, color in enumerate(["#6e9bda", "#8cb2e3", "#4576c4"]):
-        sheet(ax, 396 + 12*i, 90 - 3*i, 32, 27, 10, color, "#274d89")
+    for i, color in enumerate(TEAL_LAYERS):
+        sheet(ax, 396 + 12*i, 90 - 3*i, 32, 27, 10, color, EDGE)
     for y, value, name in [(68, d["training_mixtures"], "ED training"),
                            (83, d["validation_mixtures"], "ED inner validation")]:
         label(ax, 466, y, f"{value:,} mixtures", 9, weight="bold")
@@ -96,18 +97,18 @@ def reference_row(ax, d, art):
 
 
 def encoder(ax,art):
-    center(ax,64,128,"Regional inputs",9.5,BLUE,True)
-    center(ax,208,128,"Encoder–decoder (ED)",9.5,ORANGE,True)
-    center(ax,340,128,f"{art['types']} fractions",9.5,BLUE,True)
-    for i,shade in enumerate(["#4674bc","#6b96d5","#315eaa"]):
-        sheet(ax,22+i*19,175-i*2,45,36,18,shade,"#244779",gid=f"ed-input-{i}")
+    center(ax,64,128,"Regional inputs",9.5,INK,True)
+    center(ax,208,128,"Encoder–decoder (ED)",9.5,INK,True)
+    center(ax,340,128,f"{art['types']} fractions",9.5,INK,True)
+    for i,shade in enumerate(TEAL_LAYERS):
+        sheet(ax,22+i*19,175-i*2,45,36,18,shade,EDGE,gid=f"ed-input-{i}")
     center(ax,64,206,"Methylation, mask",8.7)
     center(ax,64,217,"and coverage",8.7)
     arrow(ax,107,164,139,164)
     for k in range(-1,2):
-        ax.add_patch(Circle((122,164+7*k),2.42,ec=INK,fc=BLUE if k else "white",lw=.76,zorder=3.2))
+        ax.add_patch(Circle((122,164+7*k),2.42,ec=INK,fc=TEAL if k else "white",lw=.76,zorder=3.2))
     center(ax,122,186,"Gate",8.1)
-    mesh(ax,[148,185,222],[7,5,3],164,8.25,3.34,["#ef883b","#ef883b","#ef883b"])
+    mesh(ax,[148,185,222],[7,5,3],164,8.25,3.34,TEAL_LAYERS)
     for i,(x,n) in enumerate(zip((148,185,222),art["encoder_units"])):
         center(ax,x,201,str(n),8.9,INK,True,gid=f"ed-units-{i}")
     center(ax,185,215,"Dense layers",8.4)
@@ -121,22 +122,22 @@ def encoder(ax,art):
     center(ax,294,164,"×",11,INK,True)
     arrow(ax,301,164,308,164)
     output_hist(ax,311,163,art["predictions"]["encoder_decoder"],"encoder_decoder")
-    center(ax,341,200,"ED",9.3,VIOLET,True)
+    center(ax,341,200,"ED",9.3,TEAL,True)
 
 
 def bayesian(ax,art):
-    center(ax,64,237,"CpG counts",9.5,BLUE,True)
-    center(ax,208,237,"Bayesian read mixture (BRM)",9.4,ORANGE,True)
+    center(ax,64,237,"CpG counts",9.5,INK,True)
+    center(ax,208,237,"Bayesian read mixture (BRM)",9.4,INK,True)
     counts=art["counts"]
     for i,(m,n) in enumerate(zip(counts["meth"][:3],counts["calls"][:3])):
         y=255+i*15
         label(ax,34,y,f"{m}/{n}",8.5,align="right",gid=f"read-count-{i}")
         ax.plot([40,40+2.8*(n-1)],[y,y],c=INK,lw=.5)
         for j in range(n):
-            ax.add_patch(Circle((40+2.8*j,y),1.16,fc=BLUE if j<m else "white",ec=BLUE,lw=.5,zorder=2.1))
+            ax.add_patch(Circle((40+2.8*j,y),1.16,fc=RUST if j<m else "white",ec=RUST,lw=.5,zorder=2.1))
     center(ax,64,305,"Modified / total",8.7)
     arrow(ax,115,270,134,270)
-    sheet(ax,141,276,50,34,11,"#d05e0a","#994609",art["ref"],"read-reference")
+    sheet(ax,141,276,50,34,11,RUST,"#82341f",art["ref"],"read-reference")
     center(ax,166,305,"Reference",8.7)
     arrow(ax,198,270,222,270)
     # Iterate the read likelihood fit until the mixture weights stabilize.
@@ -147,21 +148,21 @@ def bayesian(ax,art):
     center(ax,251,305,"Beta-binomial",8.7)
     arrow(ax,279,270,307,270)
     output_hist(ax,311,268,art["predictions"]["BRM"],"BRM")
-    center(ax,341,305,"BRM",9.3,VIOLET,True)
+    center(ax,341,305,"BRM",9.3,RUST,True)
 
 
 def mixture(ax,d,example):
     """All four bars use one archived mixture, including both EB50 components."""
-    center(ax,513,128,"Held-out mixture · GSE184269",10,VIOLET,True)
+    center(ax,513,128,"Held-out mixture · GSE184269",10,INK,True)
     for col,name,y in [("known","Known",151),("encoder_decoder","ED",176),
                        ("estimated","EB50",202),("BRM","BRM",228)]:
         label(ax,476,y,name,9.4,weight="bold" if name=="EB50" else "normal",
-              align="right",color=VIOLET if name=="EB50" else INK,gid="final-blood" if col=="estimated" else None)
+              align="right",color=PURPLE if name=="EB50" else INK,gid="final-blood" if col=="estimated" else None)
         left=487
         for j,g in enumerate(example["groups"]):
             w=648*.220*g[col]
             if w>0:
-                tile=Rectangle((left,y-7.5),w,15,facecolor=g["color"],ec="black",lw=min(.85,.22*w))
+                tile=Rectangle((left,y-7.5),w,15,facecolor=g["color"],ec="white",lw=min(.65,.22*w))
                 tile.set_gid(f"mixture-{col}-{j}")
                 ax.add_patch(tile)
                 if j==0:
@@ -177,21 +178,20 @@ def mixture(ax,d,example):
     center(ax,417,202,"Mean",8.3,INK,True)
     arrow(ax,432,202,450,202,7.5)
     formula=" + ".join(f"{w:.0%} {ACRONYMS[m]}" for m,w in d["weights"].items())
-    center(ax,517,247,formula,9.4,VIOLET,True,"workflow-blood-choice")
+    center(ax,517,247,formula,9.4,PURPLE,True,"workflow-blood-choice")
     for j,g in enumerate(example["groups"]):
         x=407+(j%2)*111
         y=265+15*(j//2)
-        ax.add_patch(Rectangle((x,y-3.25),8,6.5,fc=g["color"],ec="none"))
+        ax.add_patch(Rectangle((x,y-3.25),8,6.5,fc=g["color"],ec="none",gid=f"mixture-key-{j}"))
         label(ax,x+13,y,g["label"],8.8,gid=f"mixture-group-{j}")
     center(ax,516,305,f"Fraction error   {example['error_pp']:.2f} pp",9.4,INK,True,"mixture-example-error")
 
 
 def design(ax,d,example,art):
     reference_row(ax,d,art)
-    for i,(x,w,shade) in enumerate([(6,115,ICE),(121,175,PEACH),(296,89,ICE),(385,257,LILAC)]):
-        band=Rectangle((x,114),w,205,fc=shade,ec="none",zorder=0)
-        band.set_gid(f"stage-{i}")
-        ax.add_patch(band)
+    # Separate the inputs and the parallel fits without covering the connectors.
+    ax.plot([6,642],[111,111],color=RULE,lw=.54)
+    ax.plot([6,376],[226,226],color=RULE,lw=.44)
     encoder(ax,art)
     bayesian(ax,art)
     mixture(ax,d,example)
@@ -203,36 +203,36 @@ def training_schemes(ax,art,y):
     widths = [342,147,147]
     methods=["encoder_decoder","bulk_vae","blood_region_transformer"]
     titles=["ED · Encoder–decoder","bVAE · Variational autoencoder","XAttn · Cross-attention"]
-    for x,w,shade,c,m,t in zip(lefts,widths,TINT,HUE,methods,titles):
-        ax.add_patch(Rectangle((x,y),w,71,fc=shade,ec="none",zorder=0))
-        center(ax,x+w/2,y+10,t,9.2,c,True,"curve-heading-"+m)
+    for x,w,m,t in zip(lefts,widths,methods,titles):
+        center(ax,x+w/2,y+10,t,9.2,INK,True,"curve-heading-"+m)
+        ax.plot([x+3,x+w-3],[y+71]*2,color=RULE,lw=.5)
     cy=y+37
     # The decoder reconstructs observed methylation from the mixture and a low-rank residual.
     output_hist(ax,19,cy-7,art["predictions"]["encoder_decoder"],"decoder")
     center(ax,48,y+61,"Fractions",8.6)
     center(ax,93,cy,"×",14,INK,True)
-    sheet(ax,107,cy+5,36,23,10,BLUE,"#26558c",art["ref"])
+    sheet(ax,107,cy+5,36,23,10,TEAL,EDGE,art["ref"])
     center(ax,125,y+61,"Reference",8.6)
     center(ax,160,cy,"+",13,INK,True)
-    mesh(ax,[179,202,225],[5,2,5],cy,5.6,2.0,["#4f82c8",VIOLET,"#4f82c8"])
+    mesh(ax,[179,202,225],[5,2,5],cy,5.6,2.0,[TEAL,TEAL_LAYERS[0],TEAL])
     center(ax,202,y+61,"Correction",8.6)
     arrow(ax,238,cy,258,cy)
     # Symbolic decoder output, not another estimated methylation dataset.
     for i in range(3):
-        sheet(ax,268+10*i,cy+4-i,32,20,8,["#91b9e6","#648fd3","#3e6db4"][i],"#2a5391")
+        sheet(ax,268+10*i,cy+4-i,32,20,8,TEAL_LAYERS[i],EDGE)
     center(ax,293,y+61,"Reconstruction",8.6)
 
     # The bVAE uses a logistic-normal latent composition.
-    mesh(ax,[362,383,404],[6,5,4],cy,5.0,2.0,["#497abe","#ef873b","#ef873b"])
+    mesh(ax,[362,383,404],[6,5,4],cy,5.0,2.0,["#e8c1ae","#ce7958",RUST])
     for x,t in [(362,"38"),(383,"64"),(404,"48")]:
         center(ax,x,y+61,t,8.5)
     arrow(ax,411,cy,422,cy,6)
     grid=np.linspace(-3.1,3.1,55)
-    ax.fill_between(440+4.6*grid,cy+10,cy+10-22*np.exp(-grid**2/2),lw=.8,ec=VIOLET,fc="#c9a9e5")
+    ax.fill_between(440+4.6*grid,cy+10,cy+10-22*np.exp(-grid**2/2),lw=.8,ec=RUST,fc="#e8c1ae")
     center(ax,440,y+61,"Latent",8.5)
     arrow(ax,457,cy,467,cy,6)
     for j in range(5):
-        ax.add_patch(Circle((476,cy+6*(j-2)),2.2,fc=VIOLET,ec=INK,lw=.5))
+        ax.add_patch(Circle((476,cy+6*(j-2)),2.2,fc=RUST,ec=INK,lw=.5))
     center(ax,476,y+61,"17",8.5)
 
     # Four parallel attention heads connect cell-type queries to observed regions.
@@ -241,10 +241,10 @@ def training_schemes(ax,art,y):
     center(ax,617,y+61,"Types",8.5)
     for i in range(4):
         h=cy-10.5+7*i
-        ax.add_patch(Rectangle((508,h-2.5),15,5,ec="#244779",fc="#4b79c0",lw=.5))
-        ax.add_patch(Rectangle((610,h-2.5),14,5,ec="#51237d",fc=VIOLET,lw=.5))
+        ax.add_patch(Rectangle((508,h-2.5),15,5,ec="#483260",fc="#c7b3d9",lw=.5))
+        ax.add_patch(Rectangle((610,h-2.5),14,5,ec="#483260",fc=PURPLE,lw=.5))
         ax.plot([523,545],[h,cy],c=INK,lw=.62)
         ax.plot([593,610],[cy,h],c=INK,lw=.62)
     for i in range(art["attention_heads"]):
-        sheet(ax,544+9*i,cy+6-i,21,21,8,["#9abadd","#6c9adb","#497abd","#285299"][i],
-              "#203e71",gid=f"attention-head-{i}")
+        sheet(ax,544+9*i,cy+6-i,21,21,8,["#e2d9ee","#beabd5","#957bb6",PURPLE][i],
+              "#483260",gid=f"attention-head-{i}")

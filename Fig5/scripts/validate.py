@@ -152,7 +152,8 @@ def main():
     words = subprocess.check_output(["pdftotext", "-layout", FIG / "Figure_5.pdf", "-"], text=True)
     assert words.count("\f") == 1
     for key in (
-        "EBF2",
+        "14 motifs relative to nearby DNA",
+        "630 of 648 motifs replicated (97.2%)",
         "ZNF143",
         "GSE280090",
         "NADK",
@@ -168,11 +169,20 @@ def main():
         "This Study",
         "CNS_tissue=11",
         "LocalStudy6f449086d666035d",
-        "14/14",
+        "Methylation differences in leukemia",
         "NFIB",
         "NR2F6",
     ):
         assert key in words, key
+    from subtype_summary import contrast_tests, verify
+    points = data("motif_patient_means")
+    tests = contrast_tests(points)
+    pd.testing.assert_frame_equal(tests, data("motif_group_tests"), check_dtype=False)
+    assert tests.assignments.tolist() == [600805296,84]
+    assert tests.extreme.tolist() == [1,4]
+    assert "Difference in this study" not in words
+    delta, p = verify(points)
+    assert delta < 0 and np.isclose(p, 4/84)
     test = pd.read_table(FIG / "source_data/cancer_contrasts.tsv")
     assert len(test) == 6032 and (test.q >= 0.05).all()
     np.testing.assert_allclose(test.q, false_discovery_control(test.p), atol=1e-8)

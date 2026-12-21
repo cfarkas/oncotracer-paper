@@ -36,7 +36,7 @@ class HybridMethylationTests(unittest.TestCase):
 
     def test_qp_matches_independent_scipy_solution_and_kkt(self):
         A=torch.tensor(self.A,dtype=torch.float64)
-        x=torch.tensor(LocalContactc6196780dc96db6a([.1,.2,.3,.4])+self.rng.normal(0,.025,80),dtype=torch.float64)[None]
+        x=torch.tensor(self.A@np.array([.1,.2,.3,.4])+self.rng.normal(0,.025,80),dtype=torch.float64)[None]
         weights=torch.tensor(self.rng.uniform(.1,4,(1,80)),dtype=torch.float64)
         p=m.simplex_qp(A,x,weights)
         H,b=m.qp_components(A,x,weights);H=H[0].numpy();b=b[0].numpy()
@@ -49,7 +49,7 @@ class HybridMethylationTests(unittest.TestCase):
 
     def test_weight_gradient_agrees_with_finite_difference(self):
         A=torch.tensor(self.A,dtype=torch.float64)
-        x=torch.tensor(LocalContactc6196780dc96db6a([.1,.2,.3,.4])+self.rng.normal(0,.04,80),dtype=torch.float64)[None]
+        x=torch.tensor(self.A@np.array([.1,.2,.3,.4])+self.rng.normal(0,.04,80),dtype=torch.float64)[None]
         logits=torch.zeros((1,80),dtype=torch.float64,requires_grad=True)
         loss=m.simplex_qp(A,x,logits.exp())[0,0]
         loss.backward();analytic=logits.grad[0,7].item()

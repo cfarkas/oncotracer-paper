@@ -68,6 +68,51 @@ def check():
     assert (counts["00000"] == libs.unmodified).all() and (counts["11111"] == libs.fully_modified).all()
     assert (libs.mixed + libs.unmodified + libs.fully_modified == libs.covered).all()
 
+    # Independently check the exact number of possible arrangements.
+    per_unit = read("switch_order")
+    order_tests = read("switch_order_tests")
+    assert per_unit.shape[0] == 4 * 30 and len(order_tests) == 4
+    assert not per_unit.duplicated(["unit", "switches"]).any()
+    np.testing.assert_allclose(per_unit.groupby("unit")[["observed_pct", "expected_pct"]].sum(), 100.)
+    units = read("library_checks").set_index("sample").donor
+    source = counts.loc[units.index]
+    ones = np.array([pattern.count("1") for pattern in source.columns])
+    extreme = source.loc[:, np.isin(ones, (1, 4))].sum(axis=1)
+    middle = source.loc[:, np.isin(ones, (2, 3))].sum(axis=1)
+    assert (extreme + middle).eq(libs.loc[units.index, "mixed"]).all()
+    for k, (a, b) in enumerate(zip([.4, .6, 0, 0], [.2, .3, .4, .1]), 1):
+        expected = 100 * (a * extreme + b * middle) / (extreme + middle)
+        cols = [sum(u != v for u, v in zip(s, s[1:])) == k for s in source.columns]
+        observed = source.loc[:, cols].sum(axis=1) * 100 / (extreme + middle)
+        subset = per_unit.query("switches == @k and cohort != 'External'").set_index("unit")
+        assert len(subset) == 26
+        for series, col in [(expected, "expected_pct"), (observed, "observed_pct"),
+                            (observed - expected, "difference_pp")]:
+            np.testing.assert_allclose(series.groupby(units).mean().loc[subset.index], subset[col])
+    one = order_tests.iloc[0]
+    assert one.above == 26 and one.above_10k == one.participants_10k == 24
+    assert one.public_above == 4
+    np.testing.assert_allclose(one.p_holm, 4 * 2 / 2**26)
+
+    # Reconstruct the case/control test directly from sums over all allocations.
+    from itertools import combinations
+    case_tests = read("leukemia_vs_controls")
+    blood = per_unit[per_unit.specimen == "Peripheral blood"]
+    assert blood.groupby("switches").unit.nunique().eq(10).all()
+    assert per_unit[per_unit.specimen == "Bone marrow"].unit.nunique() == 6
+    assert blood.query("cohort != 'Control'").unit.nunique() == 3
+    for item in case_tests.itertuples():
+        group = blood[blood.switches == item.switches]
+        d = group.difference_pp
+        control = group.cohort == "Control"
+        delta = d[~control].mean() - d[control].mean()
+        alternatives = [a / 3 - (d.sum() - a) / 7 for a in map(sum, combinations(d, 3))]
+        tail = np.count_nonzero(np.abs(alternatives) >= abs(delta) - 1e-8)
+        assert tail == item.extreme and len(alternatives) == item.allocations == 120
+        np.testing.assert_allclose([item.p, item.leukemia_minus_control_pp], [tail / 120, delta])
+    np.testing.assert_allclose(case_tests.p_holm, [.2, 4 / 120, 1, 1])
+    assert case_tests.loc[case_tests.p_holm.idxmin(), "switches"] == 2
+
     tests = read("switch_tests")
     np.testing.assert_allclose(false_discovery_control(tests.p), tests.q, atol=1.0e-8)
     sig = tests[tests.q < 0.05]
@@ -86,14 +131,50 @@ def check():
         m = read("supercell_metrics").set_index("method").loc[name]
         assert y.sum() == m.cells == 627 and np.trace(y) == m.correct
         np.testing.assert_allclose(np.mean(2 * y.diagonal() / (y.sum(0) + y.sum(1))), m.macro_f1)
-    ih = read("plotted_reference").set_index("factor")
-    j = read("plotted_switches")
-    assert list(ih.index) == list(j.factor.unique()) and ih.shape == (36, 50)
-    assert list(ih.columns) == list(read("state_labels").subtype)
-    assert read("plotted_supercells").shape == (16, 127)
+    atlas = read("plotted_reference").set_index("factor")
+    shown = atlas.pop("displayed")
+    rna = read("monocyte_rna").set_index("factor")
+    assert rna.index.is_unique
+    ratios=[]
+    for source in ("HPA","Monaco","Schmiedel"):
+        ratios.append((rna[source+"_mono_TPM"]+1)/(rna[source+"_lymph_TPM"]+1))
+    rmin=pd.concat(ratios,axis=1).min(1,skipna=False)
+    np.testing.assert_allclose(rmin,rna.min_ratio,rtol=1e-6,equal_nan=True)
+    expected=(rmin>=3)&(rna.min_TPM>=3)&(rna.min_regions>=25)&rna.in_both_atlases
+    assert expected.equals(rna.selected)
+    chosen=rna.index[expected]
+    assert len(chosen)==8 and atlas.index[:len(chosen)].equals(chosen)
+    assert atlas.shape[1]==50 and shown.sum()==33
+    assert list(atlas.columns) == list(read("state_labels").subtype)
+    variance = (atlas.iloc[:, :12].var(axis=1) + atlas.iloc[:, 12:].var(axis=1)) / 2
+    assert set(atlas.index[shown]) == set(chosen)|set(variance.drop(chosen).nlargest(33-len(chosen)).index)
+    cohorts = read("plotted_switches").groupby("cohort")
+    assert len(cohorts) == 5
+    for _, cohort in cohorts:
+        assert cohort.set_index("factor").displayed.equals(shown)
+    plotted = read("plotted_supercells").set_index("factor")
+    ref = read("supercell_factors")
+    ref = ref[ref.groupby("factor").regions.transform("min") >= 25]
+    sd = ref.groupby(["cell", "factor"]).regional_shift_pp.mean().unstack().std()
+    top = chosen.append(sd.drop(chosen).nlargest(24-len(chosen)).index)
+    assert plotted.shape == (24,126) and plotted.index.equals(top)
+    data = ref.pivot(index="factor", columns="group", values="regional_shift_pp")
+    np.testing.assert_allclose(plotted, data.loc[top, plotted.columns.astype(int)], rtol=1e-6)
+    if (OUT / "public_autosomal_depth.tsv").exists():
+        depth = read("public_autosomal_depth")
+        assert len(depth) == (16 if EXPANDED else 4)
+        assert not depth.duplicated(["specimen", "run"]).any()
+        assert depth.batches.eq(17 if EXPANDED else 1).all()
+        np.testing.assert_allclose(depth.depth_x, depth.aligned_bases / 2875001522, atol=5.1e-7)
+        ranges = [depth.depth_x]
+        if EXPANDED:
+            ranges.append(depth.groupby("specimen").depth_x.sum())
+        for depths in ranges:
+            span = f"{depths.min():.2f}–{depths.max():.2f}×"
+            assert span in (BASE / "Figure_7_legend.txt").read_text()
     assert read("coverage_test").shape[0] == 12
     print(
-        "Checked candidate cores, four public specimens, stacked bars, paired tests, cell splits and atlas labels"
+        "Checked candidate cores, four public specimens, CpG switch frequencies, paired tests, cell splits and atlas labels"
     )
 
 
@@ -133,6 +214,15 @@ def tables():
     yield "E Patterns", read("pattern_counts").pivot(
         index=["study", "sample", "cohort"], columns="haplotype", values="count"
     ).reset_index(), "Counts of the 32 five-site patterns by library. 1 denotes either modification."
+    yield "E Switch order", read(
+        "switch_order"
+    ), "Mixed windows only. Expected percentages average all orders at fixed modification count. Differences are within participant or public specimen."
+    yield "E Leukemia", read(
+        "leukemia_vs_controls"
+    ), "Peripheral blood only. Exact tests use all 120 assignments. Holm adjustment covers four counts. Marrow means are descriptive. See README for sensitivity analyses."
+    yield "E Tests", read(
+        "switch_order_tests"
+    ), "Separate comparison with random order across all 26 study participants. Holm correction covers four counts. The 10k columns exclude low-coverage libraries."
     yield "F Pairs", read(
         "matched_switches"
     ), "Pairs are sums of stratum minima. At least 30 are required in a library. Average eligible libraries per donor before testing."
@@ -154,9 +244,14 @@ def tables():
     yield "H Confusion", read(
         "supercell_confusion"
     ), "Counts across six published cell classes for the same 627 held-out cells."
+    if (BASE / "source_data/public_autosomal_depth.tsv").exists():
+        yield "E EPI2ME depth", read(
+            "public_autosomal_depth"
+        ), "Aligned bases per GRCh38 autosomal base. The last column requires mapping quality ≥20. Runs of the same specimen are technical replicates."
     yield "I Group methylation", read(
         "plotted_supercells"
-    ), "Group IDs follow the displayed order. Values are centered methylation differences in percentage points."
+    ), "The eight RNA-enriched factors precede the 16 most variable remaining factors. Values are centered methylation in percentage points."
+    yield "I-K Monocyte RNA", read("monocyte_rna"), "Human Protein Atlas, Monaco and Schmiedel sorted cells. Min ratio is the smallest (mean monocyte TPM + 1) / (mean lymphocyte TPM + 1). Selected rows are marked in I–K."
     meta = read("reference_cell_factors")[
         ["subtype", "cell", "domain", "reference_nuclei"]
     ].drop_duplicates()
@@ -165,10 +260,10 @@ def tables():
     ), "GSE326618. Display names, reference subtypes, annotations and numbers of nuclei."
     yield "J Atlas", read(
         "plotted_reference"
-    ), "Site-minus-flank methylation contrasts in percentage points, centered separately within blood and CNS."
+    ), "Site-minus-flank methylation in percentage points, centered within blood and CNS. The displayed column marks the 33 rows in J and K."
     yield "K Cohorts", read(
         "plotted_switches"
-    ), "Colors show median switches at sites minus flanks. Dot area is count divided by total. Each public specimen counts once."
+    ), "Median switches at sites minus flanks. Dot area is count divided by total. Each public specimen counts once. Filter displayed to TRUE for panel K."
     if EXPANDED:
         yield "Public coverage", read(
             "public_coverage"

@@ -9,6 +9,7 @@ SOURCES = json.loads(
     (Path(__file__).parent / "manuscript_sources/publication_metadata.json").read_text()
 )
 ALIASES = {
+    "Tian C et al.": "Tian15",
     "Tian Y et al.": "Tian26",
     "Tian et al.": "Tian23",
     "Castro-Mondragon et al.": "Jaspar22",

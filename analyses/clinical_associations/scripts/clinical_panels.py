@@ -108,7 +108,7 @@ def clinical_row(f):
             g = extra[(extra.display == marker) & (extra.study == study)]
             u = g.iloc[0]
         x = 64 + j * 278
-        ax = f.axes(x, y + 89, 194, 102)
+        ax = f.axes(x, y + 94, 194, 97)
         plain(ax)
         a, b = g.exposure_value, g.measurement
         ax.scatter(a, b, c=[TEAL, BLUE][j % 2], s=36 * s * s, ec="white", lw=0.52 * s, zorder=4)
@@ -118,12 +118,14 @@ def clinical_row(f):
         if j % 2 == 0:
             ax.set_ylabel("Center − flank (pp)")
         f.label(
-            x + 97, y + 54, marker.upper() + "     " + study, 13.1, "bold", [TEAL, BLUE][j % 2], align="center"
+            x + 97, y + 50, marker.upper() + "     " + study, 13.1, "bold", "black", align="center"
         )
         q = "< 0.001" if u.q_r < 0.001 else f"= {u.q_r:.3f}"
-        f.label(
-            x + 97, y + 72, f"n={len(g)}   r = {u.r:.2f}   q {q}".replace("-", "−"), 11.6, align="center"
-        )
+        controls = int(g["sample"].str.startswith("CTRL").sum())
+        count = (f"Patients ({len(g) - controls}) + controls ({controls})"
+                 if study == "This Study" else f"Leukemia samples ({len(g)})")
+        f.label(x + 97, y + 65, count, 11.4, align="center")
+        f.label(x + 97, y + 79, f"r = {u.r:.2f}   q {q}".replace("-", "−"), 11.6, align="center")
     for j, (label, source, k) in enumerate(
         [
             ("ZNF143 motif", "Aspirate", "6_znf"),
@@ -148,9 +150,9 @@ def clinical_row(f):
             ax.set(ylim=(-4, 104), yticks=[0, 25, 50, 75, 100], xlabel=source + " blasts (%)")
         if " · " in label:
             tf, gene = label.split(" · ")
-            f.gene_label(x+97, y+253, tf+" · ", gene, "    GSE280090", 12.5, BLUE)
+            f.gene_label(x+97, y+253, tf+" · ", gene, "    GSE280090", 12.5, "black")
         else:
-            f.label(x+97, y+253, label+"    GSE280090", 12.5, "bold", BLUE, align="center")
+            f.label(x+97, y+253, label+"    GSE280090", 12.5, "bold", "black", align="center")
         f.label(
             x + 97, y + 273, f"{probability(u.p, 'P')}     {probability(u.q, 'q')}", 11.7, align="center"
         )

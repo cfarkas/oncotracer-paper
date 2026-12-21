@@ -237,20 +237,48 @@ def key(f, x, y):
     )
 
 
+def replication(f):
+    """The discovery set is fixed before looking up effects in GSE280090."""
+    path = ROOT / "analyses/external_methylomes/results/motifs.tsv"
+    d = pd.read_table(path).query("mark == 'pooled' and q_local < 0.05")
+    passed = (d.q < .05) & (d.effect_pp * d.effect_pp_local > 0)
+    assert d.matrix.is_unique and passed.equals(d.both_supported)
+    f.label(960, 261, f"{passed.sum()} of {len(d)} motifs replicated ({100*passed.mean():.1f}%)",
+            13.2, "bold", align="center")
+    f.label(983, 295, "5mC + 5hmC   ·   center − flank (pp)", 11.8, align="center")
+    a = f.axes(927, 308, 142, 142)
+    limits = (-34, 17)
+    ticks = [-30,-15,0,15]
+    a.set(xlim=limits, ylim=limits, xticks=ticks, yticks=ticks,
+          xlabel="This Study (16)", ylabel="GSE280090 (38)")
+    a.plot(limits,limits,color="black",lw=.85*f.SCALE,zorder=1)
+    a.axhline(0,lw=.6*f.SCALE,color="#b1b9be",zorder=1)
+    a.axvline(0,lw=.6*f.SCALE,color="#b1b9be",zorder=1)
+    a.scatter(d.effect_pp_local[passed], d.effect_pp[passed], s=(3.25*f.SCALE)**2,
+              c=LOCAL, lw=0, alpha=.66)
+    a.scatter(d.effect_pp_local[~passed], d.effect_pp[~passed], s=(4.5*f.SCALE)**2,
+              facecolors="none", edgecolors="#b44b1b", lw=.85*f.SCALE)
+    a.spines[["top","right"]].set_visible(False)
+    a.tick_params(labelsize=10.7*f.SCALE)
+    a.xaxis.label.set_size(11.2*f.SCALE)
+    a.yaxis.label.set_size(11.2*f.SCALE)
+
+
 def factors(f):
     f.panel("D", "Methylation around predicted binding sites")
-    key(f, 944, 261)
+    key(f, 642, 261)
+    replication(f)
     data = pd.read_table(RESULTS / "profiles.tsv")
     for j, (name, c) in enumerate([("Lower 5mC at the center", LOW), ("Higher 5mC at the center", HIGH)]):
-        f.label(315 + 524 * j, 296, name, 13.2, "bold", c, align="center")
+        f.label(252 + 402 * j, 296, name, 13.2, "bold", c, align="center")
     for j, gene in enumerate("NRF1 KLF15 ETV6 SPI1 MAFK MEF2A NR2F6 ZNF135".split()):
-        x = 66 + 131 * j
+        x = 62 + 100 * j
         y = 335
-        f.label(x + 53, y - 17, gene, 13.4, "bold", LOW if j < 4 else HIGH, align="center")
+        f.label(x + 42, y - 17, gene, 13.4, "bold", LOW if j < 4 else HIGH, align="center")
         for i, (mark, top, h, limits, ticks) in enumerate(
             [("5mC", y, 62, (24, 96), [30, 50, 70, 90]), ("5hmC", y + 80, 47, (1, 5.1), [1, 3, 5])]
         ):
-            a = f.axes(x, top, 106, h, None)
+            a = f.axes(x, top, 84, h, None)
             a.axvspan(-100, 100, color="#ecebea", lw=0)
             a.set(xlim=(-1000, 1000), ylim=limits, yticks=ticks)
             a.set_xticks([-1000, 0, 1000], ["−1", "0", "1"] if i else ["", "", ""])
@@ -263,7 +291,7 @@ def factors(f):
                 sub = data[(data.cohort == cohort) & (data.factor == gene) & (data.bp.abs() < 1000)]
                 assert sub[mark].between(*limits).all()
                 a.plot(sub.bp, sub[mark], c=color, lw=1.42 * f.SCALE, marker=m, ms=2.6 * f.SCALE)
-    f.label(570, 485, "Distance from predicted binding site (kb)", 12, align="center")
+    f.label(450, 485, "Distance from predicted binding site (kb)", 12, align="center")
 
 
 def autosomes(f):
@@ -353,43 +381,45 @@ def panel_comparison(f):
 
 
 def transfer(f):
-    f.panel("H", "Leukemia subtype contrasts")
-    t = pd.read_table(RESULTS / "motif_transfer.tsv")
-    u = pd.read_table(RESULTS / "motif_permutations.tsv").query("observed").iloc[0]
-    series = [
-        ("GSE280090", "", "#12396f", "o", -0.20),
-        ("This Study", "local_", "#a11932", "D", 0.20),
-    ]
-    f.legend(911, 810, [(name, color, marker, 1) for name, _, color, marker, _ in series], columns=2)
-    a = f.axes(788, 841, 310, 168, None)
-    a.set(xlim=(-7.4, 2.6), xticks=[-6, -4, -2, 0, 2], ylim=(len(t) - 0.4, -0.6))
-    a.set_yticks(np.arange(len(t)), t.factor.replace(FACTOR_NAMES), weight="bold", fontsize=10.3 * f.SCALE)
-    a.tick_params(axis="y", length=0)
-    a.axvline(0, color="#65717A", ls="--", lw=f.SCALE)
-    a.spines["left"].set_visible(False)
-    a.grid(axis="x", color="#e1e7e8", lw=0.7)
-    for _, k, col, marker, dy in series:
-        y = np.arange(len(t)) + dy
-        a.hlines(y, t[k + "ci_low"], t[k + "ci_high"], lw=1.05 * f.SCALE, color=col)
-        a.scatter(
-            t[k + "difference"],
-            y,
-            s=27 * f.SCALE**2,
-            c=col,
-            marker=marker,
-            ec="white",
-            lw=0.42 * f.SCALE,
-            zorder=5,
-        )
-    f.label(
-        913,
-        829,
-        f"{int(u.concordant)}/{len(t)} concordant      Mean contrast P = {u.p:.3f}",
-        11.5,
-        "bold",
-        align="center",
-    )
-    f.label(924, 1040, "ALL − AML, center–flank contrast (pp)", 11.5, align="center")
+    """One observation per person. A positive drop means lower methylation at motifs."""
+    from subtype_summary import contrast_tests, TABLE
+
+    d = f.read("motif_patient_means")
+    tests = contrast_tests(d).set_index("cohort")
+    tests.to_csv(TABLE/"motif_group_tests.tsv", sep="\t", float_format="%.12g")
+    f.panel("H", "Methylation differences in leukemia")
+    f.label(913,810,"Lower methylation at 14 motifs relative to nearby DNA",12.2,align="center")
+    for j,(cohort,lymph) in enumerate([("GSE280090","B-ALL"),("This Study","ALL")]):
+        left=758+j*182
+        a=f.axes(left,852,155,165)
+        f.label(left+77,832,cohort,12.4,"bold",align="center")
+        a.spines[["right","top"]].set_visible(False)
+        a.set(xlim=(-.53,1.53),ylim=(0,8.75),yticks=[0,2,4,6])
+        a.grid(axis="y",color="#e0e5e8",linewidth=.55*f.SCALE)
+        groups=[]
+        for k,(group,ink) in enumerate([(lymph,"#325c94"),("AML","#ca4339")]):
+            v=np.sort(-d.loc[(d.cohort==cohort)&(d.group==group),"delta_pp"].to_numpy())
+            groups.append(f"{group} ({len(v)})")
+            # Space points horizontally in data units while keeping every y value exact.
+            offsets=[]
+            for i,val in enumerate(v):
+                choices=np.array([0]+[sgn*n for n in range(1,6) for sgn in (-1,1)])*.098
+                free=next((dx for dx in choices if all(
+                    np.hypot(75*(dx-px),19*(val-v[j]))>=6.55 for j,px in enumerate(offsets))),0)
+                offsets.append(free)
+            a.scatter(k+np.array(offsets),v,s=(6.2*f.SCALE)**2,c=ink,
+                      marker="o" if k==0 else "^",edgecolor="white",linewidth=.45*f.SCALE,zorder=3)
+            a.hlines(v.mean(),k-.31,k+.31,lw=1.65*f.SCALE,color="black",zorder=4)
+            a.text(k,v.max()+.27,f"{v.mean():.2f}",ha="center",va="bottom",
+                   fontsize=11.7*f.SCALE,weight="bold",color="black")
+        a.set_xticks([0,1],groups)
+        if j==0:
+            a.set_ylabel("Nearby DNA − motif (pp)",labelpad=4*f.SCALE)
+        p=tests.loc[cohort,"p"]
+        stat = "P < 0.001" if p < .001 else f"P = {p:.3f}"
+        a.plot([0,0,1,1],[7.38,7.57,7.57,7.38],color="black",lw=.85*f.SCALE)
+        a.text(.5,7.76,("Nominal " if j==0 else "Exact ")+stat,ha="center",
+               va="bottom",fontsize=10.9*f.SCALE)
 
 
 def aligned_reads(f):

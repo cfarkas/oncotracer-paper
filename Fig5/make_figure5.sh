@@ -19,7 +19,7 @@ case "$mode" in
       "$py" "$fig/scripts/$script.py"
     done ;&
   --regulatory)
-    for script in tf_scan tf_common tf_features tf_snvs tf_variants tf_substitutions tf_statistics tf_panel tf_cohorts tf_zeb tf_promoters tf_audit tf_linked tf_alleles tf_focus tf_diagnosis tf_permutation cancer_sites; do
+    for script in tf_scan tf_common tf_features tf_snvs tf_variants tf_substitutions tf_statistics tf_panel tf_cohorts tf_zeb tf_promoters tf_audit tf_linked tf_alleles tf_focus tf_diagnosis tf_permutation cancer_sites subtype_summary; do
       "$py" "$fig/scripts/$script.py"
     done ;;
   --check) exec "$py" "$fig/scripts/validate.py" ;;

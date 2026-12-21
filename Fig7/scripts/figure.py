@@ -19,7 +19,9 @@ from matplotlib.patches import Polygon, Rectangle
 import matplotlib as mpl
 
 OUT = BASE / "source_data"
-from workflow import draw as workflow, WIDTH, HEIGHT
+from workflow import draw as workflow, HEIGHT
+
+WIDTH = 1280
 
 
 # Allow space for the workflow without changing the result rows or their order.
@@ -35,17 +37,17 @@ body = {
     "E": (0, 418, 395, 692),
     "F": (395, 418, 832, 692),
     "G": (832, 418, 1120, 692),
-    "H": (0, 692, 335, 1009),
-    "I": (335, 692, 1120, 1009),
-    "J": (0, 1009, 802, 1694),
-    "K": (802, 1009, 1120, 1694),
+    "H": (0, 692, 335, 1089),
+    "I": (335, 692, 1120, 1089),
+    "J": (0, 1089, 802, 1774),
+    "K": (802, 1089, 1120, 1774),
 }
 
 bounds = {"A": (0, 0, WIDTH, HEIGHT)}
 bounds.update(
     {key: (X * x1, HEIGHT + y1, X * x2, HEIGHT + y2) for key, (x1, y1, x2, y2) in body.items()}
 )
-f = Plate(7, HEIGHT + 1694, bounds)
+f = Plate(7, HEIGHT + 1774, bounds)
 f.folder = BASE
 
 
@@ -165,8 +167,11 @@ def same_read(x, block):
     for j in range(1, len(a)):
         rect(left, 73 + j * 108 / len(a) - 0.15, w, 0.30, "#bfbfbf")
     rect(left, 73, w, 108, "none", "#959595", 0.45)
-    label(x + 19, 126, "Read haplotypes", 12.1, rotation=90)
-    label(x + 35, 127, f"{len(a)} donors", 11.3, rotation=90)
+    controls = int(mat.index.str.startswith("CTRL").sum())
+    label(x + 13, 127, "Read haplotypes", 12.1, rotation=90)
+    label(x + 28, 127, f"Patients ({len(a) - controls})", 11.3, rotation=90)
+    noun = "control" if controls == 1 else "controls"
+    label(x + 42, 127, f"+ {noun} ({controls})", 11.3, rotation=90)
     bars = axes(left, 185, w, 42)
     bars.bar(np.arange(17), np.nanmean(m, 0), color="#17639a", width=0.90)
     bars.set(
@@ -213,7 +218,8 @@ def candidates():
     keys["unit"] = keys["sample"].map(short)
     keys = keys.drop_duplicates("unit").set_index("unit")
     mat = mat.loc[keys.index]
-    label(952, 14, "Candidate blocks across donors", 14)
+    controls = int(keys.cohort.eq("Control").sum())
+    label(950, 14, f"Candidate blocks   ·   Patients ({len(keys)-controls}) + controls ({controls})", 13.3)
     y = 73
     h = 290
     left = 854
@@ -254,45 +260,88 @@ lib = lib.sort_values(
 )
 
 
+# Oxford Nanopore's Barcoded_WGS_barcodes.csv assigns these codes in run 1.
+# Later runs have different barcode numbers and are pooled upstream by specimen.
+PUBLIC_IDS = dict(zip([f"REP1_barcode0{i}" for i in range(1, 5)], ["VQL", "6RC", "FLU", "CAF"]))
+
+
 def patterns():
-    label(208, 435, "Five-CpG patterns on individual reads", 14)
-    ax = axes(53, 490, 328, 110)
-    pos = np.arange(len(lib))
-    bottom = np.zeros(len(lib))
-    for j, (k, c, name) in enumerate(
-        [
-            ("fully_modified", "#397aad", "All modified"),
-            ("mixed", "#c56048", "Mixed"),
-            ("unmodified", "#d7d7d7", "None modified"),
-        ]
-    ):
-        heights = 100 * (lib[k] / lib.covered).values
-        ax.bar(pos, heights, bottom=bottom, width=0.91, color=c)
-        bottom += heights
-        rect(62 + j * 102, 454, 10, 10, c)
-        text_at(77 + j * 102, 459, name, 11.5)
-    for n in np.cumsum(lib.groupby("cohort", sort=False).size())[:-1]:
-        ax.axvline(n - 0.5, color="white", lw=2 * S)
-    ax.set(ylim=(0, 100), xlim=(-0.5, len(pos) - 0.5), ylabel="Five-CpG windows (%)", xticks=[])
+    from cpg_order import analyze, leukemia_comparison, switches
+
+    counts = data("pattern_counts", dtype={"haplotype": str})
+    people, tests = analyze(counts, data("library_checks"), PUBLIC_IDS)
+    clinical = pd.read_table(
+        FIGURE.parent / "Fig5/source_data/clinical.tsv",
+        usecols=["sample", "donor", "clinical_group", "specimen"],
+    )
+    comparison = leukemia_comparison(people, counts, clinical)
+    specimen = clinical[["donor", "specimen"]].drop_duplicates().set_index("donor").specimen
+    people["specimen"] = people.unit.map(specimen).fillna("Public tumor")
+    for table, name in [(people, "switch_order"), (tests, "switch_order_tests"),
+                        (comparison, "leukemia_vs_controls")]:
+        table.to_csv(OUT / (name + ".tsv"), sep="\t", index=False, float_format="%.11g")
+
+    label(206, 435, "Five-CpG patterns in acute leukemia", 14)
+    ink = "#19242d"
+    key = bare(0, 448, 395, 20)
+    key.set(xlim=(0, 395), ylim=(0, 20))
+    for x, color, mark, title in [
+        (14, ink, "o", "Modified"), (88, "white", "o", "Unmodified"),
+        (220, COHORT["Control"], "o", "Control"), (281, COHORT["ALL"], "D", "ALL"),
+        (335, COHORT["AML"], "^", "AML"),
+    ]:
+        key.scatter(x, 10, marker=mark, s=52*S*S, facecolor=color,
+                    edgecolor=ink if color == "white" else color, linewidth=0.8*S)
+        text_at(x + 8, 458, title, 11.4)
+
+    # Each example has two modified sites, but the test includes every mixed window.
+    label(93, 484, "Blood · leukemia vs. controls", 12.3, weight="bold")
+    label(42, 510, "Switches", 11.3)
+    label(105, 510, "Δ (pp)", 11.3)
+    label(153, 510, "Adj. P", 11.3)
+    top, height = 522, 136
+    dots = bare(0, top, 80, height)
+    dots.set(xlim=(0, 80), ylim=(4.5, 0.5))
+    for k, bits in enumerate(["11000", "01100", "10100", "01010"], 1):
+        assert switches(bits) == k
+        y = top + (k - .5)*height/4
+        rect(9, y - height/8, 167, .7, "#b5bfc3")
+        emphasis = "bold" if k == 2 else "normal"
+        label(14, y, str(k), 12.6, weight=emphasis)
+        x = np.arange(5)*11.8+28
+        dots.plot([x[0],x[-1]], [k,k], color=ink, lw=1.1*S)
+        dots.scatter(x, np.full(5, k), s=72*S*S, edgecolors=ink, linewidths=S,
+                     facecolors=[ink if bit=="1" else "white" for bit in bits], zorder=3)
+        row = comparison.iloc[k-1]
+        delta = f"{row.leukemia_minus_control_pp:+.2f}".replace("-", "−")
+        label(105, y, delta, 12.5, weight=emphasis)
+        label(153, y, f"{row.p_holm:.3f}", 12.5, weight=emphasis)
+    rect(9, top+height, 167, .7, "#b5bfc3")
+
+    # Only blood has a matching control group. Marrow is shown for context.
+    label(299, 484, "Two switches", 12.3, weight="bold")
+    ax = axes(235, 502, 148, 132)
+    subset = people.query("switches == 2 and cohort in ['Control','ALL','AML']")
+    groups = [
+        subset[subset.cohort == "Control"],
+        subset[(subset.cohort != "Control") & (subset.specimen == "Peripheral blood")],
+        subset[subset.specimen == "Bone marrow"],
+    ]
+    for i, group in enumerate(groups):
+        group = group.sort_values("difference_pp")
+        offsets = np.array([0, -.17, .17, -.28, .28, -.07, .08])[:len(group)]
+        ax.plot([i-.33,i+.33], [group.difference_pp.mean()]*2, lw=1.55*S,
+                color="black", zorder=1, solid_capstyle="butt")
+        for offset, row in zip(offsets, group.itertuples()):
+            marker = {"Control":"o", "ALL":"D", "AML":"^"}[row.cohort]
+            ax.scatter(i+offset, row.difference_pp, marker=marker, s=59*S*S,
+                       color=COHORT[row.cohort], edgecolors="#20252a", linewidth=.55*S, zorder=3)
+    ax.set(xlim=(-.53,2.53), ylim=(-6.6,-3.65), yticks=[-6.5,-6,-5.5,-5,-4.5,-4],
+           ylabel="Observed − expected (pp)")
+    ax.set_xticks([0,1,2], [f"{name}\n({len(g)})" for name,g in zip(["Control","Blood","Marrow"],groups)])
+    ax.tick_params(axis="x", length=0, pad=4*S)
     ax.spines[["right", "top"]].set_visible(False)
-    unit = 328 / len(lib)
-    for name in COHORT:
-        ix = np.flatnonzero(lib.cohort == name)
-        rect(53 + unit * ix[0], 482, unit * len(ix) - 0.8, 5, COHORT[name])
-        label(
-            53 + unit * (ix.mean() + 0.5),
-            475,
-            ("Pooled" if EXPANDED else "REP1") if name == "External" else name,
-            11.5,
-        )
-    for i, sample in enumerate(lib["sample"]):
-        name = sample if not sample.startswith("REP") else "BC" + sample[-2:]
-        text_at(
-            53 + unit * (i + 0.5), 604, name, 9.6, align="right", rotation=73, rotation_mode="anchor"
-        )
-    section(53, 53 + unit * 27 - 2, 684, "This Study")
-    section(53 + unit * 27, 381, 684, "2026.11")
-    label(360, 661, "ONT", 11.6)
+    section(287, 381, 686, "Leukemia")
 
 
 def donors(frame):
@@ -387,7 +436,7 @@ def compare():
         xticks=[-0.15, -0.1, -0.05, 0],
         yticks=[-0.15, -0.1, -0.05, 0],
         xlabel="This Study",
-        ylabel="ONT 2026.11",
+        ylabel="Public EPI2ME",
     )
     rho = spearmanr(switch["median"], switch.external_median).statistic
     ax.text(0.055, 0.91, f"ρ = {rho:.2f}", transform=ax.transAxes, fontsize=S * 11.8)
@@ -407,14 +456,14 @@ def single_cells():
     d = data("reference_cells")
     g = data("supercells")
     label(179, 709, "Blood cells  (GSE303678)", 14)
-    ax = axes(40, 729, 280, 211)
+    ax = axes(40, 729, 280, 291)
     for j, (cell, (name, c)) in enumerate(CELLS.items()):
         z = d[d.cell == cell]
         ax.scatter(z.x, z.y, s=4 * S * S, color=c, alpha=0.30, edgecolors="none")
         z = g[g.majority == cell]
         ax.scatter(z.x, z.y, s=z["size"] * 1.7 * S * S, color=c, edgecolors="white", lw=0.5 * S)
         x = 28 + 101 * (j % 3)
-        y = 966 + 19 * (j // 3)
+        y = 1046 + 19 * (j // 3)
         rect(x, y - 4, 9, 9, c)
         text_at(x + 14, y, name, 11.5)
     for j, (kind, area, alpha) in enumerate([("Single cell", 6, 0.5), ("Cell group", 47, 1)]):
@@ -435,30 +484,52 @@ def single_cells():
     ax.yaxis.labelpad = 3 * S
 
 
+# External RNA measurements choose a common set of rows for I–K. The
+# methylation and switch colors still come from their own measurements.
+rna = data("monocyte_rna").set_index("factor")
+myeloid = rna.index[rna.selected]
+
+
+def highlight_monocytes(ax):
+    ax.axhline(len(myeloid) - .5, color="white", lw=1.35*S, zorder=4)
+    for tick in ax.get_yticklabels()[:len(myeloid)]:
+        tick.set_fontweight("bold")
+        tick.set_color("#00665d")
+
+
 def pooled():
     g = data("supercells").set_index("group")
-    a = pool.pivot(index="factor", columns="group", values="regional_shift_pp").loc[variance.index[:16]]
+    show = myeloid.append(variance.drop(myeloid).index[:24-len(myeloid)])
+    a = pool.pivot(index="factor", columns="group", values="regional_shift_pp").loc[show]
     ids = []
     for key in CELLS:
         i = g.index[g.majority == key]
         ids.extend(i[leaves_list(linkage(a[i].T, method="average", optimal_ordering=True))])
     g = g.loc[ids]
     a = a[ids]
-    label(677, 710, "Methylation at transcription factor sites in 126 blood cell groups", 14)
-    gradient(962, 717, 122, "Centered β (pp)", -14, 14)
-    for x, (name, c) in zip([416, 480, 576, 672, 741, 832], CELLS.values(), strict=True):
+    label(653, 710, f"Methylation at factor sites in {len(ids)} blood cell groups", 14)
+    gradient(921, 717, 100, "Low    Δ (pp)    High", -14, 14)
+    for x, (name, c) in zip([415, 473, 562, 651, 715, 798], CELLS.values(), strict=True):
         rect(x, 727, 9, 9, c)
         text_at(x + 13, 731, name, 11.1)
     left = 418
-    w = 683
+    w = 611
     top = 758
-    h = 230
+    h = 310
     ax = axes(left, top, w, h)
     ax.imshow(a, aspect="auto", interpolation="nearest", cmap=DIVERGE, vmin=-14, vmax=14)
     ax.set_yticks(np.arange(len(a)), a.index)
     ax.set_xticks([])
     ax.spines[:].set_visible(False)
     ax.tick_params(length=0, labelsize=11.5 * S)
+    highlight_monocytes(ax)
+    label(1068, 711, "Monocyte RNA", 11.0, weight="bold")
+    label(1068, 727, "vs lymphocytes", 10.6)
+    label(1068, 745, "Min. ratio", 10.2)
+    for i, ratio in enumerate(rna.loc[show,"min_ratio"]):
+        ink = "#00665d" if i<len(myeloid) else "#383c40"
+        text_at(1068, top+(i+.5)*h/len(a), f"{ratio:.1f}×" if ratio>=.1 else "<0.1×",
+                10.7, "bold" if i<len(myeloid) else "normal", ink, "center")
     for key, (name, c) in CELLS.items():
         cols = np.flatnonzero(g.majority == key)
         l = left + cols[0] * w / len(ids)
@@ -508,19 +579,25 @@ def references():
     names = sum([v.split("|") for *_, v in groups], [])
     assert set(m.columns) == set(cols) and len(cols) == len(names) == 50
     var = (m[cols[:12]].var(axis=1) + m[cols[12:]].var(axis=1)) / 2
-    keep = var[var.index.isin(switch.index)].nlargest(36).index
-    value = m.loc[keep, cols]
-    value = value.iloc[leaves_list(linkage(value, method="average", optimal_ordering=True))]
+    # Keep the original cluster order outside the common RNA-enriched block.
+    ranked = var[var.index.isin(switch.index)].nlargest(36).index
+    atlas = m.loc[ranked, cols]
+    atlas = atlas.iloc[leaves_list(linkage(atlas, method="average", optimal_ordering=True))]
+    atlas = pd.concat([m.loc[myeloid,cols],atlas.drop(index=myeloid,errors="ignore")])
+    other = ranked[~ranked.isin(myeloid)][:33-len(myeloid)]
+    shown = atlas.index.isin(myeloid.append(other))
+    value = atlas.loc[shown]
     factors = value.index
-    label(326, 1027, "Single-nucleus methylation at factor sites  (GSE326618)", 14)
-    gradient(621, 1031, 129, "Centered site–flank β (pp)", -10, 10)
+    label(326, 1107, "Single-nucleus methylation at factor sites  (GSE326618)", 14)
+    gradient(621, 1111, 129, "Centered site–flank β (pp)", -10, 10)
     left = 82
     w = 709
-    top = 1084
+    top = 1164
     h = 514
     ax = axes(left, top, w, h)
     ax.imshow(value, aspect="auto", cmap=DIVERGE, interpolation="nearest", vmin=-10, vmax=10)
     ax.set_yticks(range(len(value)), factors)
+    highlight_monocytes(ax)
     ax.set_xticks(range(len(cols)), names, rotation=65, ha="right", rotation_mode="anchor")
     ax.spines[:].set_visible(False)
     ax.tick_params(length=0, labelsize=11.2 * S)
@@ -528,23 +605,26 @@ def references():
     l = left
     for name, c, ids, _ in groups:
         width = w * len(ids) / len(cols)
-        label(l + width / 2, 1061, name, 12.1)
-        rect(l, 1072, width, 9, c)
+        label(l + width / 2, 1141, name, 12.1)
+        rect(l, 1152, width, 9, c)
         if l != left:
-            rect(l - 0.9, 1072, 1.8, h + 12, "white")
+            rect(l - 0.9, 1152, 1.8, h + 12, "white")
         l += width
     pd.DataFrame(dict(subtype=cols, display=names)).to_csv(
         OUT / "state_labels.tsv", sep="\t", index=False
     )
-    value.to_csv(OUT / "plotted_reference.tsv", sep="\t", float_format="%.7g")
+    atlas.assign(displayed=shown).to_csv(
+        OUT / "plotted_reference.tsv", sep="\t", float_format="%.7g"
+    )
     # The area is the fraction of units that met the coverage criterion in that cohort.
     rows = []
     ax = axes(874, top, 218, h)
     ax.set(xlim=(-0.5, 4.5), ylim=(len(factors) - 0.5, -0.5))
     ax.set_yticks(range(len(factors)), factors)
+    highlight_monocytes(ax)
     ax.set_xticks(
         range(5),
-        ["Controls", "ALL", "AML", "CNS", "ONT 2026.11"],
+        ["Controls", "ALL", "AML", "CNS", "Public EPI2ME"],
         rotation=48,
         ha="right",
         rotation_mode="anchor",
@@ -553,19 +633,20 @@ def references():
     ax.grid(color="#d7d7d7", lw=0.48 * S)
     ax.spines[:].set_linewidth(0.6 * S)
     ax.axvline(3.5, color="#666666", ls="--", lw=0.75 * S)
-    label(980, 1024, "Switches in mixed reads", 14)
+    label(980, 1104, "Switches in mixed reads", 14)
     for j, (cohort, c) in enumerate(COHORT.items()):
         q = (
             matched.loc[matched.cohort == cohort]
             .groupby("factor")
             .difference.agg(["median", "count"])
-            .reindex(factors)
+            .reindex(atlas.index)
         )
         total = int((lib.cohort == cohort).sum()) - int(cohort == "CNS")
         assert q["count"].max() <= total
         q["total"] = total
         q["cohort"] = cohort
-        rows.append(q)
+        rows.append(q.assign(displayed=shown))
+        q = q.loc[factors]
         ax.scatter(
             np.full(len(factors), j),
             np.arange(len(factors)),
@@ -578,15 +659,15 @@ def references():
             edgecolors="#666666",
             zorder=3,
         )
-        rect(874 + 218 / 5 * j + 0.7, 1072, 218 / 5 - 1.4, 9, c)
-    gradient(841, 1050, 105, "Sites − flanks", -0.15, 0.15)
-    label(1041, 1041, "Units with data", 11.3)
-    dots = bare(976, 1048, 125, 18)
+        rect(874 + 218 / 5 * j + 0.7, 1152, 218 / 5 - 1.4, 9, c)
+    gradient(841, 1130, 105, "Sites − flanks", -0.15, 0.15)
+    label(1041, 1121, "Units with data", 11.3)
+    dots = bare(976, 1128, 125, 18)
     for i, frac in enumerate([0.25, 0.5, 1.0]):
         dots.scatter([i * 43 + 7], [9], s=152 * S * S * frac, color="#606060", lw=0)
-        text_at(993 + 43 * i, 1057, f"{frac:.0%}", 10.3)
+        text_at(993 + 43 * i, 1137, f"{frac:.0%}", 10.3)
     dots.set(xlim=(0, 125), ylim=(0, 18))
-    section(878, 1045, 1676, "This Study")
+    section(878, 1045, 1756, "This Study")
     pd.concat(rows).to_csv(OUT / "plotted_switches.tsv", sep="\t", float_format="%.7g")
 
 

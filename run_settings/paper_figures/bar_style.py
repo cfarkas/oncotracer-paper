@@ -1,7 +1,7 @@
 """Black borders for the paper's data bars, scaled to the size of Figure 4G."""
 
 
-def style_bars(fig):
+def style_bars(fig, *, outline_scale=1.0):
     """Apply after setting plot limits, before the label and clipping checks."""
     from matplotlib.container import BarContainer
     from matplotlib.patches import Rectangle
@@ -19,7 +19,7 @@ def style_bars(fig):
             # A zero observation must not acquire a false outline at the baseline.
             box = patch.get_window_extent()
             short_side = min(box.width, box.height) * 72 / fig.dpi
-            width = min(2.15 * scale, 0.17 * short_side)
+            width = outline_scale * min(2.15 * scale, 0.17 * short_side)
             patch.set(edgecolor="black" if width else "none", linewidth=width,
                       joinstyle="miter")
 
@@ -31,4 +31,4 @@ def style_bars(fig):
         if legend:
             for key in legend.get_patches():
                 if isinstance(key, Rectangle):
-                    key.set(edgecolor="black", linewidth=1.45 * scale)
+                    key.set(edgecolor="black", linewidth=outline_scale * 1.45 * scale)

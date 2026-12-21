@@ -27,7 +27,7 @@ def draw(page, cells, diverging):
     pred = table("workflow_predictions")
     lib = table("library_checks")
     scale = page.SCALE
-    a = page.axes(0, 0, WIDTH, HEIGHT)
+    a = page.axes(0, 0, page.W, HEIGHT)
     a.set(xlim=(0, WIDTH), ylim=(HEIGHT, 0))
     a.axis("off")
 
@@ -211,7 +211,7 @@ def draw(page, cells, diverging):
     bars("EB50", 823, 45, 110, 48)
     txt(878, 107, f"{d.blood_types} blood cell types")
     line(428, 119, 942, 119, GRAY, 0.52)
-    txt(494, 138, f"{d.cns} CNS tumors", 12.6, True)
+    txt(494, 138, f"{d.cns} CNS libraries", 12.6, True)
     glyph(445, 155, ["10100110", "00111110", "11100101", "10101100"])
     txt(494, 196, "CpG calls per read", 11.6)
     arrow(552, 166, 583, 166)

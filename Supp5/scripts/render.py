@@ -182,7 +182,8 @@ def dataset():
     return truth, calls, scores, matrices, bits
 
 
-def methods_panel(ax):
+def methods_panel(ax, truth):
+    controls = int(truth.truth.eq("Control").sum())
     heading(ax, "A", "Single-layer classification")
     xs = (11, 222, 433)
     for x, name, c in zip(xs, NAMES, HUES):
@@ -256,16 +257,16 @@ def methods_panel(ax):
         ax,
         321,
         144,
-        "Leave-one-donor-out validation for each layer separately",
+        f"Patients ({len(truth)-controls}) + controls ({controls})   ·   Leave-one-out validation for each layer",
         9.15,
         INK,
         True,
         ha="center",
     )
     for xx, title in [
-        (14, "Hold out one donor"),
+        (14, "Hold out one participant"),
         (224, "Fit three group means"),
-        (441, "Predict the held-out donor"),
+        (441, "Predict the diagnosis"),
     ]:
         label(ax, xx, 158, title, 8.6, INK, True)
     for i in range(16):
@@ -282,7 +283,7 @@ def methods_panel(ax):
         rule(ax, 445, 167 + 6 * j, 461, 173, INK, 0.65)
     circle(ax, 461, 173, 2.4, "white", INK, 0.7)
     label(ax, 470, 174, "Assign the closest group", 8.0)
-    label(ax, 14, 194, "Repeat for each donor", 8.0, MUTED)
+    label(ax, 14, 194, "Repeat for each participant", 8.0, MUTED)
     label(ax, 224, 194, "Standardize on the training set", 8.0, MUTED)
     label(ax, 441, 194, "Compare with the recorded diagnosis", 8.0, MUTED)
 
@@ -294,14 +295,14 @@ def donor_panel(ax, truth, calls):
     circle(ax, 563, 218, 3.5, "white", MUTED)
     label(ax, 572, 218, "Incorrect", 7.8)
     label(ax, 605, 264, "Correct", 8.4, INK, True, ha="center")
-    label(ax, 13, 264, "Donor ID", 8.0, MUTED)
+    label(ax, 13, 264, "Study ID", 8.0, MUTED)
     locations = {}
     left, step = 108, 26.5
     for group in GROUPS:
         sub = truth.loc[truth.truth == group]
         positions = left + step * np.arange(len(sub))
         group_name = "Controls" if group == "Control" else group
-        label(ax, np.mean(positions), 241, f"{group_name}  n={len(sub)}", 8.8, INK, True, ha="center")
+        label(ax, np.mean(positions), 241, f"{group_name} ({len(sub)})", 8.8, INK, True, ha="center")
         brace(ax, ax.transData, positions[0] - 12, positions[-1] + 12, 252, -2.6, .6)
         for (idx, r), x in zip(sub.iterrows(), positions):
             locations[idx] = x
@@ -375,14 +376,14 @@ def probability_panel(ax, bits):
         x = left + scale * k / 10
         rule(ax, x, 618, x, 621, INK, 0.55)
         label(ax, x, 627, f"{k/10:g}", 7.6, ha="center")
-    label(ax, left + scale * 0.25, 638, "Gain (bits per donor)", 8.1, bold=True, ha="center")
+    label(ax, left + scale * 0.25, 638, "Gain (bits per participant)", 8.1, bold=True, ha="center")
 
 
 def platform_panel(ax, scores):
-    heading(ax, "E", "Paired specimens  n=7")
+    heading(ax, "E", "Paired specimens   ·   Patients (5) + controls (2)")
     for x, fill, word in ((493, "white", "Illumina"), (559, "#676767", "Nanopore")):
-        box(ax, x, 511.5, 8, 5, fill, "black", 0.8)
-        label(ax, x + 12, 514, word, 7.8)
+        box(ax, x, 527, 8, 5, fill, "black", 0.8)
+        label(ax, x + 12, 529.5, word, 7.8)
     pairs = (
         ("Copy number", "illumina_cnv", METHODS[0]),
         ("Substitutions", "illumina_observed_sbs6", METHODS[1]),
@@ -405,7 +406,7 @@ def platform_panel(ax, scores):
         x = left + scale * n
         rule(ax, x, 618, x, 621, "black", 0.85)
         label(ax, x, 627, n, 7.3, ha="center")
-    label(ax, left + 3.5 * scale, 638, "Correctly classified donors", 8.1, bold=True, ha="center")
+    label(ax, left + 3.5 * scale, 638, "Correct classifications", 8.1, bold=True, ha="center")
 
 
 def depth_panel(ax, paired):
@@ -416,7 +417,7 @@ def depth_panel(ax, paired):
     title = "0.03×  ·  ALL and controls"
     rows = [("Illumina", "Genomic"), ("ONT", "Genomic"), ("ONT", "CpG states"),
             ("ONT", "EB50"), ("ONT", "All layers")]
-    subtitle = "Seven paired donors"
+    subtitle = "Patients (5) + controls (2)   ·   Paired specimens"
     heading(ax, key, title)
     table = pd.read_table(DEPTH)
     selected = table[(table.task == task) & (table.metric == "macro_f1")].set_index(["platform", "model"])
@@ -447,7 +448,7 @@ def public_cases(ax):
     heading(ax, "G", "Adding public leukemia cases at 0.03×")
     scores = pd.read_table(AUGMENT).query("metric == 'macro_f1'").set_index("task")
     series = [("local", "Local", 576, "#a11932", "D"), ("augmented", "Pooled", 619, "#12396f", "o")]
-    label(ax, 342, 686, "Local test set (n)", 8.1, INK, True)
+    label(ax, 342, 686, "Local test groups", 8.1, INK, True)
     label(ax, 497, 686, "Macro F1 (%)", 8.1, INK, True, ha="center")
     for _, name, x, col, _ in series:
         label(ax, x, 686, name, 8.2, col, True, ha="center")
@@ -457,14 +458,16 @@ def public_cases(ax):
         rule(ax, at(tick), 698, at(tick), 805, "#d2dce1", .47)
         label(ax, at(tick), 816, tick, 7.6, ha="center")
     rule(ax, at(50), 805, at(100), 805, INK, .61)
-    for i, (task, name) in enumerate([
-        ("ALL vs controls", "ALL vs Ctrl"), ("AML vs controls", "AML vs Ctrl"),
-        ("Leukemia vs controls", "Leukemia vs Ctrl"), ("ALL vs AML", "ALL vs AML"),
-        ("Three classes", "ALL, AML, Ctrl"),
-    ]):
+    groups = pd.read_table(AUGMENT.with_name("augmentation_recall.tsv")).query("training == 'Local'")
+    for i, task in enumerate(["ALL vs controls", "AML vs controls", "Leukemia vs controls",
+                              "ALL vs AML", "Three classes"]):
+        counts = groups[groups.task == task].set_index("truth").donors
+        names = {"ALL": "ALL", "AML": "AML", "Leukemia": "Leukemia", "Control": "Ctrl"}
+        name = " + ".join(f"{short} ({counts[k]})" for k, short in names.items() if k in counts)
         r = scores.loc[task]
         y = 707 + 21*i
-        label(ax, 342, y, f"{name} ({int(r.donors)})", 8.1, INK, i < 2)
+        assert int(counts.sum()) == int(r.donors)
+        label(ax, 342, y, name, 7.45 if i == 4 else 8.1, INK, i < 2)
         rule(ax, at(r.local), y, at(r.augmented), y, "#71828b", 1.3)
         for field, _, x, col, marker in series:
             v = r[field]
@@ -489,7 +492,7 @@ def render():
     fig = plt.figure(figsize=(w / 72, h / 72))
     ax = fig.add_axes([0, 0, 1, 1], xlim=(0, w), ylim=(h, 0))
     ax.set_axis_off()
-    methods_panel(ax)
+    methods_panel(ax, truth)
     donor_panel(ax, truth, calls)
     confusion_panel(ax, scores, matrices)
     probability_panel(ax, bits)
@@ -504,7 +507,7 @@ def render():
             fig.savefig(dest, dpi=DPI)
         plt.close(fig)
         panels = [dict(panel=k, box=list(v)) for k, v in BOUNDS.items()]
-        inputs = [DEPTH, AUGMENT] + [DATA / f for f in INPUTS] + [
+        inputs = [DEPTH, AUGMENT, AUGMENT.with_name("augmentation_recall.tsv")] + [DATA / f for f in INPUTS] + [
             PAPER / "run_settings/paper_figures" / f
             for f in ("single_layer_diagnosis.py", "single_layer_variants.py", "supplement_style.py")
         ]

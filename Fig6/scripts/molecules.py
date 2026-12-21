@@ -27,7 +27,7 @@ HIGH = "#c53d1b"
 GOLD = "#dd8308"
 NEUTRAL = "#83828e"
 SEPARATOR = "#bec8cc"
-TILE_HEIGHT = 865
+TILE_HEIGHT = 905
 MOD = LinearSegmentedColormap.from_list(
     "modified", ["#2e4a91", "#74a3d2", "#f9fbfb", "#f08770", "#b51d32"]
 )
@@ -40,13 +40,13 @@ TILES = {
     "B": [0, 289, 578, 594],
     "C": [578, 289, 805, 594],
     "D": [805, 289, 1120, 594],
-    "E": [0, 594, 663, 865],
-    "F": [663, 594, 1120, 865],
-    "G": [0, 865, 1120, 1154],
-    "H": [0, 1154, 578, 1459],
-    "I": [578, 1154, 805, 1459],
-    "J": [805, 1154, 1120, 1459],
-    "K": [0, 1459, 1120, 1740],
+    "E": [0, 594, 322, 905],
+    "F": [322, 594, 1120, 905],
+    "G": [0, 905, 1120, 1194],
+    "H": [0, 1194, 578, 1499],
+    "I": [578, 1194, 805, 1499],
+    "J": [805, 1194, 1120, 1499],
+    "K": [0, 1499, 1120, 1780],
 }
 
 
@@ -84,18 +84,25 @@ def case_header(f, j):
         rule(f, 10, t + 2, 1100, INK, 1.55)
     f.panel("AG"[j])
     f.label(36, t + 18, sid, 18, "bold", COLORS[j])
-    diagnosis = ["Acute Myeloid Leukemia", "Myxopapillary Ependymoma"][j]
-    tissue = ["Bone Marrow", "CNS Tumor Tissue"][j]
-    f.label(177, t + 18, f"{diagnosis} – {tissue} – {r.depth:.2f}×", 15.5, "bold")
+    title = (f"CNS tumor tissue   ·   {r.depth:.2f}× coverage   ·   Sturgeon predicts myxopapillary ependymoma"
+             if j else f"Acute Myeloid Leukemia – Bone Marrow – {r.depth:.2f}×")
+    f.label(177, t + 18, title, 15.5, "bold")
     rule(f, 15, t + 36, 1090, COLORS[j], 1.55)
     # Use the exact broad fractions in Figure 4. These describe DNA sources.
     d = pd.read_table(ROOT / "Fig4/source_data/figure4_displayed_compositions.tsv")
     d = d[(d["sample"] == sid) & (d.level == "broad")].sort_values("fraction", ascending=False)
     assert np.isclose(d.fraction.sum(), 1)
-    f.label(18, t + 57, "DNA fractions", 14.5, "bold")
-    f.label(264, t + 57, ["EB50", "Tian atlas"][j], 12, "normal", GRAY, "right")
-    a = f.axes(123, t + 76, 103, 144)
+    f.label(18, t + 57, "Tian DNA fractions" if j else "DNA fractions", 14.5, "bold")
+    f.label(264, t + 57, ["EB50", "90% intervals"][j], 11.6, "normal", GRAY, "right")
+    a = f.axes(100 if j else 123, t + 76, 126 if j else 103, 144)
     a.barh(np.arange(len(d)), d.fraction * 100, color=d.color, height=0.65)
+    if j:
+        ci = read("case_lineage_intervals", sid).set_index("lineage").loc[d.cell_type]
+        np.testing.assert_allclose(d.fraction, ci.fraction, atol=1e-9)
+        bounds = np.stack([ci.fraction-ci.lower90, ci.upper90-ci.fraction]) * 100
+        a.errorbar(ci.fraction*100, np.arange(len(d)), xerr=bounds, fmt="o", color="black",
+                   mfc="white", ms=4.2*f.SCALE, capsize=3*f.SCALE, capthick=1.4*f.SCALE,
+                   elinewidth=1.4*f.SCALE, zorder=4)
     a.set(xlim=(0, 50), ylim=(len(d) - 0.5, -0.5), yticks=[], xticks=[])
     a.axvline(0, c="black", lw=1.25 * f.SCALE, clip_on=False)
     a.spines[:].set_visible(False)
@@ -154,7 +161,7 @@ def genomic(f, j, t, r):
     caption = (
         f"Relative 3q loss   ·   Chr {ev.chrom.item()} gain   ·   {ev.size_mb.item():.2f} Mb"
         if j == 0
-        else "MPE-associated regions"
+        else "Relative changes   ·   leave-one-control-out support"
     )
     f.label(1100, t + 57, caption, 12.2, "bold", "#a65c02" if j == 0 else COLORS[1], "right")
     a = f.axes(649, t + 78, 451, 86)
@@ -206,7 +213,10 @@ def genomic(f, j, t, r):
     b.set_xticks(mid.loc[use], labels=use)
     b.tick_params(axis="x", length=2, labelsize=10 * f.SCALE)
     f.label(651, t + 174, f"{int(r.snvs):,} SNVs", 11.4, "bold")
-    f.label(1101, t + 174, f"{int(r.core_snvs):,} in motifs", 11.4, "normal", align="right")
+    motif_count = f"{int(r.core_snvs):,} in motifs"
+    if j:
+        motif_count += f" ({r.core_snvs/r.snvs:.1%})"
+    f.label(1101, t + 174, motif_count, 11.4, "normal", align="right")
     label(f, 872, t + 271, "Chromosome", 11.6)
 
 
@@ -220,9 +230,9 @@ def relative_depth(ax, f, d, j):
     if j:
         # Recurrent changes in the published MPE series (Neuro-Oncology, 2022).
         sets = [
-            ("9", {"9p", "9q"}, "gain", -58, 1.16),
-            ("10p", {"10p"}, "loss", 60, -1.70),
-            ("18", {"18p", "18q"}, "gain", -80, 1.19),
+            ("9", {"9p", "9q"}, "gain", -121, 1.16),
+            ("10p", {"10p"}, "loss", 118, -1.70),
+            ("18", {"18p", "18q"}, "gain", -122, 1.19),
             ("22q", {"22q"}, "loss", -150, -1.70),
         ]
     else:
@@ -235,7 +245,7 @@ def relative_depth(ax, f, d, j):
         # Label a control-sensitive region with the count of supporting reruns.
         support = block["panels_" + state].min()
         total = block.panels_tested.max()
-        if support < total:
+        if j or support < total:
             text += f" ({support}/{total})"
         mids = []
         for r in block.itertuples():
@@ -268,11 +278,92 @@ def relative_depth(ax, f, d, j):
         mark.set_bbox(dict(fc="white", ec="none", alpha=0.78, pad=0.18))
 
 
+def cns_reads(f, t, rows, detail):
+    """Show paired, oriented windows and the motif percentage on each molecule."""
+    f.panel("H", f"Promoter and CTCF on {len(rows):,} reads")
+    f.label(360, t+16, "Modified CpGs", 10.9, "bold")
+    legend = f.axes(457, t+11, 92, 9)
+    legend.imshow(np.linspace(0,1,101)[None,:], cmap=MOD, aspect="auto")
+    legend.set(yticks=[], xticks=[0,50,100], xticklabels=["0","50","100%"])
+    legend.spines[:].set_visible(False)
+    legend.tick_params(length=0, labelsize=9.7*f.SCALE, pad=1.7*f.SCALE)
+
+    # Position the anchors over their corresponding windows. The two sites
+    # can be in either order on the genome. No contact or loop is inferred.
+    anchors = [("TSS", 70, "Promoter"), ("CTCF", 229, "CTCF motif")]
+    w = 135
+    link = f.axes(70, t+60, 294, 22)
+    link.set(xlim=(0,294), ylim=(0,22))
+    link.set_axis_off()
+    link.hlines(8, 2,292, color=INK, lw=1.45*f.SCALE)
+    link.add_patch(Rectangle((46.5,4),42,8,facecolor="#805e9e",edgecolor="none"))
+    link.plot([67.5,67.5,93.5],[12,19,19],c=INK,lw=1.15*f.SCALE)
+    link.plot(93.5,19,">",ms=4.6*f.SCALE,c=INK)
+    link.add_patch(Rectangle((218.5,2),16,12,facecolor="#0a7b76",edgecolor="none"))
+    for left in [141,147]:
+        link.plot([left,left+4],[3,13],color="white",lw=4*f.SCALE)
+        link.plot([left,left+4],[3,13],color=INK,lw=f.SCALE)
+    label(f,217,t+53,f"{rows.distance.median()/1000:.2f} kb",10.7)
+    label(f,35,t+65,"Group",11.1,True)
+    label(f,471,t+50,"CpGs near CTCF",12.5,True)
+    label(f,457,t+68,"Individual reads",10.8)
+    label(f,548,t+68,"◆ Mean",10.5,True)
+
+    n = len(rows)
+    y0, height = t+86, 164
+    order = rows.sort_values("molecule").molecule
+    groups = [("Low",LOW),("Middle",NEUTRAL),("High",HIGH)]
+    for anchor, x, title in anchors:
+        label(f,x+w/2,t+44,title,12.25,True)
+        a = f.axes(x, y0, w, height)
+        v = detail[detail.anchor.eq(anchor)].copy()
+        v["pct"] = 100*(v.m+v.h)/v.calls
+        matrix = v.pivot(index="molecule",columns="bp",values="pct").reindex(
+            index=order, columns=range(-975,1000,50))
+        a.imshow(matrix.to_numpy(), cmap=MOD, vmin=0, vmax=100, extent=(-1,1,n,0),
+                 interpolation="none", aspect="auto", rasterized=True)
+        a.axvline(0, color=INK, lw=.7*f.SCALE, ls=(0,(2,2)))
+        a.set(yticks=[],xticks=[-1,0,1],xticklabels=["−1","0","1"])
+        a.spines[:].set_visible(False)
+        a.tick_params(labelsize=10.4*f.SCALE, length=2.7*f.SCALE)
+        for name in ["Low","Middle"]:
+            a.axhline(rows.loc[rows.stratum==name,"molecule"].max(),c="white",lw=1.4*f.SCALE)
+        label(f,x+w/2,t+289,"From "+("TSS" if anchor=="TSS" else "motif")+" (kb)",11.5)
+
+    a = f.axes(389,y0,134,height)
+    a.set(xlim=(-3,103), ylim=(n,0), xticks=[0,50,100], yticks=[])
+    a.spines[["left","right","top"]].set_visible(False)
+    a.tick_params(labelsize=10.4*f.SCALE, length=2.7*f.SCALE)
+    a.grid(axis="x", color="#dee3e7", lw=.6*f.SCALE)
+    for name,color in groups:
+        d=rows[rows.stratum.eq(name)].sort_values("molecule")
+        lo,hi=d.molecule.min()-1,d.molecule.max()
+        assert len(d)==hi-lo
+        mid=(lo+hi)/2
+        y=y0+height*mid/n
+        label(f,32,y-7,name,11.6,True,color)
+        label(f,32,y+8,f"n = {len(d)}",10.6)
+        rule(f,60,y0+height*hi/n,5,color,height*(hi-lo)/n)
+        # Align dots horizontally with the same rows in the two heatmaps.
+        a.scatter(d.CTCF_pct,d.molecule-.5,s=(3.5*f.SCALE)**2,c=color,lw=0,alpha=.63)
+        avg=d.CTCF_pct.mean()
+        a.plot(avg,mid,marker="D",mec="white",mew=.9*f.SCALE,ms=7*f.SCALE,c=INK)
+        label(f,550,y,f"{avg:.1f}%",11.4,True)
+        if hi<n:
+            a.axhline(hi,c=SEPARATOR,lw=.85*f.SCALE)
+    label(f,456,t+289,"Modified CpGs (%)",11.5)
+
+
 def methylation(f, j):
     sid = CASES[j]
     t = 289 + j * TILE_HEIGHT
     rows = read("centered_pairs", sid)
     detail = read("centered_calls", sid)
+    if j:
+        cns_reads(f, t, rows, detail)
+        cohort(f, j, t)
+        marker_map(f, j, t)
+        return
     profiles = read("centered_profiles", sid)
     nrows = rows.row.max() + 1
     colors = {"Low": LOW, "Middle": NEUTRAL, "High": HIGH}
@@ -339,7 +430,12 @@ def cohort(f, j, t):
     d = read("paired_donors")
     z = d[(d.cohort == cohort) & (d.Low >= 5) & (d.High >= 5)]
     test = read("paired_tests").query("cohort==@cohort").iloc[0]
-    label(f, 693, t + 48, f"{cohort}   ·   {len(z)} donors", 12.4, True)
+    controls = int(z.group.eq("Control").sum())
+    counts = f"Patients ({len(z)-controls})"
+    if controls:
+        counts += f" + controls ({controls})"
+    label(f, 693, t + 42, cohort, 12.4, True)
+    label(f, 693, t + 58, counts, 11.8, True)
     a = f.axes(632, t + 76, 150, 170)
     clean(a)
     a.set(
@@ -429,14 +525,14 @@ def marker_map(f, j, t):
 
 
 def cytometry(f):
-    f.panel("E", "Primary leukemia cultures")
+    f.panel("E", "Flow cytometry in culture")
 
     d = read("case_cytometry")
     m = read("flow_markers")
     q = read("flow_quadrants", CASES[0])
     focal = m[m["sample"] == CASES[0]].set_index("marker")
     n = d.singlets.unique().item()
-    label(f, 416, 611, f"{CASES[0]}   ·   {n:,} singlets", 12.3, True, COLORS[0])
+    label(f, 174, 641, f"{CASES[0]}   ·   {n:,} singlets", 12.6, True, COLORS[0])
     for j, other in enumerate(["CD34", "CD11b"]):
         z = d[d.y_marker == other]
         # Same compensated values and gate thresholds as the archived plots.
@@ -447,12 +543,12 @@ def cytometry(f):
         hist, xe, ye = np.histogram2d(x, y, bins=67, range=[xl, yl])
         density = gaussian_filter(hist, sigma=1.1)[np.searchsorted(xe, x) - 1, np.searchsorted(ye, y) - 1]
         rank = np.argsort(density)
-        a = f.axes(57 + 218 * j, 644, 162, 155)
+        a = f.axes(45 + 142 * j, 671, 121, 161)
         a.set(
             xlim=xl,
             ylim=yl,
             xlabel=other,
-            ylabel="CD13",
+            ylabel="CD13" if j == 0 else "",
             xticks=[[-4, 0, 4], [0, 2, 4, 6]][j],
             yticks=[0, 2, 4, 6, 8],
         )
@@ -477,49 +573,8 @@ def cytometry(f):
                 weight="bold",
                 path_effects=[patheffects.withStroke(linewidth=3.7, foreground="white")],
             )
-    label(f, 531, 634, "Positive singlets (%)", 12.2, True)
-    codes = [CASES[0], "LocalLocal2a9e7f04d339fba9", "LocalStudy581b0c2270ee518b", "LocalStudy3298ea3d4d3e2f97", "LocalStudya5b177f093cfd0fa"]
-    marks = ["CD13", "CD11b", "CD34"]
-    pct = m.pivot(index="sample", columns="marker", values="positive_percent_parent").loc[codes, marks]
-    a = f.axes(523, 679, 130, 122)
-    a.imshow(
-        pct,
-        aspect="auto",
-        cmap=LinearSegmentedColormap.from_list("flow", ["#eff7f7", "#7bc9be", "#20689d", "#222353"]),
-        vmin=0,
-        vmax=100,
-    )
-    a.axis("off")
-    for j, name in enumerate(marks):
-        label(f, 544.7 + j * 43.33, 664, name, 10.5, True)
-        for i, s in enumerate(codes):
-            v = pct.loc[s, name]
-            if j == 0:
-                f.label(
-                    518,
-                    691 + i * 24.4,
-                    s,
-                    10.5,
-                    "bold" if i == 0 else "normal",
-                    COLORS[0] if i < 2 else "#205d94",
-                    "right",
-                )
-            label(
-                f, 544.7 + j * 43.33, 691 + i * 24.4, f"{v:.2f}", 10.5, i == 0, "white" if v > 54 else INK
-            )
-    f.legend(550, 828, [("AML", COLORS[0], "s", 0), ("ALL", "#205d94", "s", 0)], columns=2, size=11.4)
-    f.panel("F", "LocalStudy6f449086d666035d   ·   Histology pending")
-    for x, y, w, h, n in [
-        (679, 636, 272, 207, "H&E"),
-        (957, 636, 148, 65, "Ki-67"),
-        (957, 707, 148, 65, "ZEB1"),
-        (957, 778, 148, 65, "ZEB2"),
-    ]:
-        a = f.axes(x, y, w, h)
-        a.set(xticks=[], yticks=[])
-        for sp in a.spines.values():
-            sp.set_color("#a5adb2")
-        label(f, x + w / 2, y + h / 2, n, 16 if n == "H&E" else 13, True, "#73818c")
+    from marrow_plot import marrow
+    marrow(f)
 
 
 def micrographs(f):
@@ -529,7 +584,7 @@ def micrographs(f):
     for i, r in enumerate(read("microscopy_fields").itertuples()):
         obj, raw = next(v for num, v in enumerate(data(r.series), 1) if num == r.field)
         assert np.isclose(1 / obj.scale[0], r.um_per_px)
-        x, y, width = 12 + i * 370, 1501, 241
+        x, y, width = 12 + i * 370, 1541, 241
         # Scale the inset and overview together, keeping the original optical field.
         zoom = width * r.inset_size / r.width * r.zoom
         h = width * r.height / r.width

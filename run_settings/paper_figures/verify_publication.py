@@ -6,6 +6,7 @@ from zipfile import ZipFile
 import hashlib
 import json
 from pathlib import Path
+import publication_figures as platesrc
 import subprocess
 
 from PIL import Image
@@ -128,14 +129,15 @@ def check_current():
     ms = read(artwork / "run_settings/paper_code_review/manuscript.json")
     subprocess.run([PAPER/"Fig4/env/bin/python", PAPER/"Fig6/scripts/validate.py"],check=True)
     subprocess.run([PAPER/"Fig4/env/bin/python", PAPER/"run_settings/paper_figures/validate_platform.py"],check=True)
-    assert set(ms["figure_pages"])==set("123456")
+    assert set(ms["figure_pages"]) == set(map(str, platesrc.MAIN))
+    assert platesrc.verify_seven() == read(AUDIT / "Fig7.json")
     for ext in ["pdf", "docx"]:
         assert ms[ext + "_sha256"] == filehash(PAPER / ("OncoTracer_Bioinformatics." + ext))
     for idx, entry in ms["figure_pages"].items():
-        assert entry["source_pdf_sha256"] == filehash(artwork / f"Fig{idx}/Figure_{idx}.pdf")
+        assert entry["source_pdf_sha256"] == filehash(platesrc.artwork(idx, artwork))
     extra = PAPER / "dossiers/OncoTracer_supplementary_figures.pdf"
     pages = subprocess.check_output(["pdftotext", extra, "-"], text=True).strip().split("\f")
-    assert len(pages) == 6
+    assert len(pages) == 7
     for i, page in enumerate(pages, 1):
         legend = artwork / f"Supp{i}/Supplementary_Figure_{i}_legend.txt"
         assert normalized(legend.read_text()) in normalized(page), legend
@@ -144,7 +146,7 @@ def check_current():
     ratios={}
     for folder_name in panels:
         stem=("Supplementary_Figure_" if folder_name.startswith("Supp") else "Figure_")+folder_name[-1]
-        directory=artwork/folder_name
+        directory=platesrc.folder(folder_name, artwork)
         pdf=PdfReader(directory/(stem+".pdf"))
         assert len(pdf.pages)==1
         box=pdf.pages[0].mediabox
@@ -158,14 +160,17 @@ def check_current():
     for n in range(1,13):
         folder_name,stem = (f"Fig{n}",f"Figure_{n}") if n<=6 else (f"Supp{n-6}",f"Supplementary_Figure_{n-6}")
         reference = "Supplementary Tables 2 and 7." if n==2 else f"Supplementary Table {n}."
-        assert (artwork/folder_name/(stem+"_legend.txt")).read_text().strip().endswith(reference)
+        assert (platesrc.caption(6) if n==6 else artwork/folder_name/(stem+"_legend.txt")).read_text().strip().endswith(reference)
     assert {r["mark"] for r in records(5,"motifs")} == {"pooled","5mC","5hmC"}
     for name in ("eb50_calibration", "depth_benchmark"):
         subprocess.run([PAPER/"Fig4/env/bin/python", PAPER/f"analyses/{name}/scripts/validate.py"],check=True)
     manuscript = text_pdf((PAPER/"OncoTracer_Bioinformatics.pdf").read_bytes()).decode()
-    assert all(normalized(f"Supplementary Fig. {i}") in normalized(manuscript) for i in range(1,7))
-    assert all(normalized(f"Supplementary Fig. {i}") not in normalized(manuscript) for i in (7,8))
-    for term in ["CNS tumor LocalStudya2d6a6a8276176f8", "IBA-1 immunostaining", "ONT Open Data", "0.48–1.04"]:
+    for n in (6,7,8):
+        assert normalized(platesrc.caption(n).read_text()) in normalized(manuscript),n
+    assert "Fig. 7" in manuscript and "GSE303678" in manuscript and "0.774" in manuscript
+    assert all(normalized(f"Supplementary Fig. {i}") in normalized(manuscript) for i in range(1,8))
+    assert all(normalized(f"Supplementary Fig. {i}") not in normalized(manuscript) for i in (8,9))
+    for term in ["CNS tumor LocalStudya2d6a6a8276176f8", "IBA-1 immunostaining", "EPI2ME", "0.48–1.04"]:
         assert normalized(term) in normalized(manuscript), term
     assert normalized("LocalStudya2d6a6a8276176f8 was recorded as a blood") not in normalized(manuscript)
     from docx import Document
@@ -173,8 +178,9 @@ def check_current():
     assert all("blood specimen" not in p for p in paragraphs if "LocalStudya2d6a6a8276176f8" in p)
     assert len(read(AUDIT/"platform_comparison.json")["assay_evidence_sha256"])==64
     for name in panels:
-        record = read(AUDIT / (name + ".json"))
-        assert record["subpanels"] == panels[name]
+        source = f"Fig{platesrc.ORDER[int(name[3:])]}" if name in {"Fig6","Fig7","Fig8"} else name
+        record = read(AUDIT / (source + ".json"))
+        assert record["subpanels"] == panels[name], (name, source)
         assert all(filehash(PAPER / f) == h for f, h in record["files"].items()), name
     archive = read(PAPER / "dossiers/OncoTracer_paper_figures.json")
     assert archive["member_sha256"] == {name: digest for name, (_, digest) in items.items()}
@@ -189,6 +195,7 @@ def check_current():
         panels=panels,
         tables=tables,
         figure_tables=12,
+        source_workbooks={f.name:filehash(f) for f in platesrc.BOOKS},
     )
     (AUDIT / "current_publication.json").write_text(json.dumps(report, indent=2) + "\n")
     print(

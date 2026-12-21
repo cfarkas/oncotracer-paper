@@ -223,6 +223,130 @@ def check_profiles(read):
         assert r.top <= r.inset_top and r.inset_top + r.inset_size <= r.top + r.height
 
 
+def verify_culture(read):
+    """Reproduce every Figure F denominator and check both saturation exclusions."""
+    import re
+    from marrow_tiles import SERIES
+    from marrow_plot import choose_fields
+    fields=read("marrow_fields")
+    cells=read("marrow_objects")
+    counts=read("marrow_signals")
+    assert fields.groupby("series").size().eq(16).all() and len(fields)==64
+    assert set(fields.series)==set(SERIES)
+    assert (fields.planes==np.where(fields.series.eq("MYC-ZEB2"),19,20)).all()
+    assert fields.objects.sum()*2==len(cells)
+    assert len(counts)==8 and counts["sample"].eq("LocalStudy6f449086d666035d").all()
+    assert not cells.duplicated(["series","field","nucleus_id","marker"]).any()
+    chosen = choose_fields(cells, fields)
+    crops = read("marrow_crops")
+    pd.testing.assert_frame_equal(crops[chosen.columns], chosen, check_dtype=False)
+    assert crops.both_eligible.all()
+    assert crops.green.tolist() == ["Ki-67", "CD20", "ZEB1", "MYC"]
+    assert crops.red.tolist() == ["CD3", "ZEB2", "Actin", "ZEB2"]
+    for series, (_, green, red) in SERIES.items():
+        tiles = fields.loc[fields.series == series]
+        assert tiles.green.eq(green).all() and tiles.red.eq(red).all()
+        for table in (cells, counts):
+            scan = table.loc[table.series == series]
+            assert set(zip(scan.marker,scan.detector)) == {(green,"green"),(red,"red")}
+    example = crops[crops.display_marker.eq("ZEB1")].iloc[0]
+    pair = cells[(cells.series==example.series)&(cells.field==example.field)&
+                 (cells.nucleus_id==example.nucleus_id)]
+    assert set(pair.marker)=={"ZEB1","Actin"} and pair.status.eq("included").all()
+    assert pair.above_p99.all() and not (pair.dapi_clipped | pair.marker_clipped).any()
+    for name in ["blue","green","red"]:
+        ranges = crops[name + "_display_max"]
+        assert ranges.between(1, 65535).all() and ranges.groupby(crops[name]).nunique().eq(1).all()
+    ok=cells[cells.status.eq("included")]
+    assert not (ok.dapi_clipped|ok.marker_clipped).any()
+    assert (ok.mean_dapi>ok.dapi_cutoff).all() and ok.area_um2.between(20,400).all()
+    assert (ok.background_windows>1000).all()
+    assert (ok.roi.eq("perinuclear")==ok.marker.isin(["CD20","CD3","Actin"])).all()
+    np.testing.assert_allclose(ok.mean_marker-ok.background_marker,ok.corrected_mfi,atol=1e-6)
+    chart=subprocess.check_output(["pdftotext","-layout",FIG/"subpanels/Figure_6_F.pdf","-"],text=True)
+    assert "pending" not in chart.lower()
+    assert all(x in chart for x in ["DAPI","Green","Red","Merge","MYC","Ki-67","CD20","CD3","ZEB1","ZEB2","High","Low"])
+    gate=read("marrow_cd20_fit")
+    full=gate.iloc[0]
+    assert full.omitted_tile==0 and full.bic_two<min(full.bic_one,full.bic_three)
+    assert full.mean_dim<full.threshold_mfi<full.mean_bright and full.membership_min==.95
+    cd20=ok[ok.marker.eq("CD20")]
+    assert len(cd20)==full.fit_n==gate.held_out_n.sum()
+    assert set(gate.omitted_tile)=={0,*cd20.field}
+    for r in gate.itertuples():
+        mask=cd20.field.eq(r.omitted_tile)
+        high=cd20.above_p99 & cd20.corrected_mfi.ge(r.threshold_mfi)
+        assert r.n_bright==high.sum() and r.held_out_bright==high[mask].sum()
+        if mask.any():
+            assert r.held_out_matches==(high[mask]==cd20.image_positive[mask]).sum()
+    crop=read("marrow_crops").query("display_marker=='CD20'").iloc[0]
+    assert cd20.loc[cd20.field.eq(crop.field)&cd20.nucleus_id.eq(crop.nucleus_id),"image_positive"].item()
+    for r in counts.itertuples():
+        v=ok[(ok.series==r.series)&(ok.marker==r.marker)]
+        assert len(v)==r.n and r.above_count==(v.mean_marker>v.cutoff_p99).sum()
+        for tag,pct in [("p975",r.pct_p975),("p99",r.pct_above),("p995",r.pct_p995)]:
+            assert np.isclose(100*(v.mean_marker>v["cutoff_"+tag]).mean(),pct)
+        assert r.pct_p975>=r.pct_above>=r.pct_p995
+        np.testing.assert_allclose(v.corrected_mfi.quantile([.05,.25,.5,.75,.95]),
+                                   [r.q05_mfi,r.q25_mfi,r.median_mfi,r.q75_mfi,r.q95_mfi])
+        expected=v.above_p99.copy()
+        if r.marker=="CD20":
+            expected &= v.bright_probability.ge(full.membership_min)&v.corrected_mfi.ge(full.threshold_mfi)
+        assert (v.image_positive==expected).all() and expected.sum()==r.positive_count
+        assert np.isclose(r.positive_pct,100*expected.mean())
+    assert all(term not in chart for term in ("H&E", "erythroid-like", "ResNet", "n/N"))
+    # Check the fitted thresholds with direct residual sums instead of cumulative sums.
+    def cutoff(x):
+        distinct = np.unique(x)
+        splits = (distinct[1:] + distinct[:-1]) / 2
+        def error(c):
+            return sum(((group-group.mean())**2).sum() for group in (x[x<c], x[x>=c]))
+        return min(splits, key=error)
+
+    groups, checks = read("marrow_intensity"), read("marrow_intensity_checks")
+    target = ok[ok.marker.ne("Actin") & (ok.marker.ne("ZEB2") | ok.series.eq("CD20-ZEB2"))]
+    assert len(groups)==6 and groups.marker.is_unique and groups.n.sum()==len(target)
+    zeb2 = groups.loc[groups.marker.eq("ZEB2")].iloc[0]
+    assert zeb2.series == "CD20-ZEB2"
+    assert not re.search(r"ZEB2\s*\((?:CD20|MYC)\)", chart)
+    assert re.search(rf"\bZEB2\s+{zeb2.n}\b", chart)
+    ki = crops.loc[crops.display_marker.eq("Ki-67")].iloc[0]
+    shown = ok.loc[ok.marker.eq("Ki-67") & ok.field.eq(ki.field) &
+                   ok.nucleus_id.eq(ki.nucleus_id), "corrected_mfi"].item()
+    assert shown >= groups.loc[groups.marker.eq("Ki-67"), "threshold_mfi"].item()
+    assert groups.median_mfi.is_monotonic_increasing
+    # Read the visual order back from the high/low labels in the rendered PDF.
+    assert [chart.index(f"{p:.1f}%") for p in groups.high_pct] == sorted(
+        chart.index(f"{p:.1f}%") for p in groups.high_pct)
+    assert set(zip(groups.series,groups.marker))==set(zip(target.series,target.marker))
+    assert len(checks)==groups.tiles.sum()
+    for r in groups.itertuples():
+        data = target[(target.series==r.series)&(target.marker==r.marker)]
+        x = data.corrected_mfi.to_numpy()
+        assert np.isclose(np.median(x),r.median_mfi)
+        assert len(x)==r.n and np.isclose(r.threshold_mfi,cutoff(x))
+        high = x>=r.threshold_mfi
+        assert high.sum()==r.high_n and (~high).sum()==r.low_n
+        if r.marker=="CD20":
+            assert np.array_equal(high,data.image_positive)
+        for pct, mask in [(r.high_pct, high), (r.low_pct, ~high)]:
+            assert np.isclose(pct,100*mask.mean()) and f"{pct:.1f}%" in chart
+        refits = checks[(checks.series==r.series)&(checks.marker==r.marker)]
+        assert set(refits.omitted_tile)==set(data.field)
+        assert refits.held_out_n.sum()==r.n and refits.held_out_agree_n.sum()==r.held_out_agree_n
+        assert (refits.high_all_n.min(),refits.high_all_n.max())==(r.refit_high_min_n,r.refit_high_max_n)
+        for t in refits.itertuples():
+            held = data.field.eq(t.omitted_tile).to_numpy()
+            cut = cutoff(x[~held])
+            assert np.isclose(t.threshold_mfi,cut) and (x>=cut).sum()==t.high_all_n
+            assert held.sum()==t.held_out_n and (x[held]>=cut).sum()==t.held_out_high_n
+            assert ((x[held]>=cut)==high[held]).sum()==t.held_out_agree_n
+    artwork = (FIG/"Figure_6.svg").read_text()
+    assert artwork.count('id="marrow-box-')==6
+    assert artwork.count('id="microscopy-scale-marrow-')==16
+    assert len(re.findall(r"5\s*[µμ]m",chart))==16
+
+
 def main():
     loci = check_molecules()
     models = check_diagnoses()
@@ -232,10 +356,10 @@ def main():
     assert len(list((FIG / "subpanels").glob("*.pdf"))) == 11
     words = subprocess.check_output(["pdftotext", FIG / "Figure_6.pdf", "-"], text=True)
     for word in (
-        "LocalLocal2a9e7f04d339fba9",
+        "43,528 singlets",
         "CTCF",
-        "ALL",
-        "AML",
+        "Acute Myeloid Leukemia",
+        "CD11b",
         "LocalStudy6f449086d666035d",
         "LocalStudya2d6a6a8276176f8",
         "HOXB",
@@ -248,20 +372,37 @@ def main():
         "3q",
         "22q",
         "10p",
-        "Myxopapillary Ependymoma",
+        "Sturgeon predicts myxopapillary ependymoma",
+        "90% intervals",
+        "235 reads",
         "Ki-67",
-        "Histology pending",
+        "CD20",
+        "MYC",
+        "Corrected MFI",
+        "Merge",
         "spanning reads",
         "Best alternative",
         "Copy number",
     ):
         assert word in words, word
     assert words.count("\f") == 1
+    assert "Positive singlets" not in words and "LocalLocal2a9e7f04d339fba9" not in words
+    assert "Top in" not in words and "at 10% of probes" not in words
+    assert words.count("Probes retained (%)")==2
 
     def read(name):
         return pd.read_table(FIG / "source_data" / (name + ".tsv"))
 
     check_profiles(read)
+    verify_culture(read)
+    ci=read("case_lineage_intervals")
+    assert len(ci)==4 and ci.draws.eq(100).all() and ci.reads.eq(3261).all()
+    assert (ci.lower90<=ci.fraction).all() and (ci.fraction<=ci.upper90).all()
+    equal(ci.fraction.sum(), 1.0)
+    focused=read("centered_pairs").query("sample=='LocalStudya2d6a6a8276176f8'")
+    assert focused.molecule.nunique()==len(focused)==235
+    assert f"{focused.distance.median()/1000:.2f} kb" in words
+    assert all(f"{pct:.1f}%" in words for pct in focused.groupby("stratum").CTCF_pct.mean())
     chart = subprocess.check_output(["pdftotext", FIG / "subpanels/Figure_6_K.pdf", "-"], text=True)
     assert " ".join(chart.split()).count("MFI") == 3
     assert all(s not in words for s in ("Brightfield", "nuclei in full scan", "Above background", "Positive / total", "Median and quartiles"))
@@ -352,7 +493,7 @@ def main():
             *(FIG.parent / "analyses/regulatory_context/results").glob("*.tsv"),
             *(FIG / "scripts").glob("*.py"),
             *(FIG / "source_data").glob("*.tsv"),
-            *(FIG / "source_data/dapi_masks").glob("*"),
+            *(p for p in (FIG / "source_data/dapi_masks").rglob("*") if p.is_file()),
             *(FIG / "references").glob("*"),
             FIG.parent / "Fig1/source_data/relative_cna_decisions.tsv",
             FIG.parent / "Fig1/source_data/relative_cna_sensitivity.tsv",

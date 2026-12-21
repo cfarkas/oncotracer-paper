@@ -3,6 +3,7 @@
 import io
 import json
 from pathlib import Path
+import publication_figures as platesrc
 import re
 import subprocess
 import sys
@@ -103,15 +104,48 @@ def sections(source):
 
 
 def legend(number, nar):
-    raw = (PAPER / f"Fig{number}/Figure_{number}_legend.txt").read_text().strip()
+    raw = platesrc.caption(number).read_text().strip()
     prefix = f"Figure {number}. "
     assert raw.startswith(prefix)
-    title, body = raw.removeprefix(prefix).split(". ", 1)
+    title, body = re.split(r"\.\s+", raw.removeprefix(prefix), maxsplit=1)
+    if not nar and number == 5:
+        # Keep the study groups, denominators and testing families in the
+        # shorter journal legend. Reuse the full text for panels I and J.
+        _, tail = body.split("(I) ", 1)
+        body = (
+            "(A, B) Coverage and variants at predicted motifs. B shows log₁₀(count + 1). "
+            "(C, D) Chromosome profiles and 100-bp bins in leukemia (9 patients) and central nervous system "
+            "(CNS) tumors (10). In D, 630/648 significant center–flank contrasts (5mC + 5hmC, 16 participants) replicated in 38 independent leukemias (teal, same direction and q < 0.05). "
+            "(E) Mean 5-methylcytosine (5mC) for the three lowest permutation P values per comparison "
+            "among 754 motifs. Controls (7), acute lymphoblastic leukemia (ALL, 6), acute myeloid leukemia "
+            "(AML, 3) and CNS tumors differ in tissue and cell composition. None of 6,032 tests passed "
+            "Benjamini–Hochberg correction. (F) One read per covered participant at the leading ALL and "
+            "CNS motifs (gold). Sites were selected by coverage. (G) Median 5mC and 5-hydroxymethylcytosine "
+            "at motif centers. C and G use two-sided label permutations with Benjamini–Hochberg correction "
+            "across two and 80 tests, respectively. Asterisks indicate q < 0.05. "
+            "(H) Mean modification in flanking DNA minus motif centers across 14 motifs selected in "
+            "GSE280090 (11 B-lineage ALL, 25 AML). Points represent individuals and lines show group means. "
+            "Exact two-sided tests permuted participant labels. Discovery P is nominal after motif selection. No individual motif passed correction locally. "
+            "(I) " + tail
+        )
     if not nar and number == 6:
-        title = "Genomic and methylation profiles of two tumors"
-        body = "Acute myeloid leukemia (A–F) and a central nervous system tumor (G–K). " + body
+        title = "Acute myeloid leukemia (A–F) and a central nervous system tumor (G–K)"
+    if not nar and number == 7:
+        # The source workbook is identified immediately below the last legend.
+        body = body.removesuffix(" Figure 7 source data accompany the supplementary tables.")
+        head, rest = body.split("(E) ", 1)
+        _, tail = rest.split("(F) ", 1)
+        body = (
+            head + "(E) Switch frequencies relative to random ordering at fixed modification count. "
+            "Δ compares mean blood scores for three leukemia cases and seven controls. Exact permutation "
+            "P values use Holm correction. Two-switch points represent participants and bars show means. "
+            "Marrow cases are descriptive. (F) " + tail
+        )
     if not nar:
         assert len(title.split()) <= 15 and len(body.split()) <= 300, (number, len(body.split()))
+    if number == 8:
+        # Avoid stretching short lines between successive panel descriptions.
+        body = " ".join(body.split())
     return prefix + title + ". ", body
 
 
@@ -280,7 +314,7 @@ class Article:
             self.p(
                 "The accession identifiers in the text link to the reference profiles and external test "
                 "cohorts. Supplementary Tables 1–12 document the analyses in Figures 1–6 and Supplementary "
-                "Figures 1–6, including the identities of the public datasets and their intended uses."
+                "Figures 1–6. Separate workbooks document Figures 7 and 8 and Supplementary Figure 7."
             )
         else:
             self.p(copy.REAGENTS)
@@ -294,7 +328,8 @@ class Article:
         return (
             f"Primary analyses used OncoTracer v6.3.1 {link('6.3.1')}. The separate comparison of "
             f"regional read depth against controls used OncoTracer v7.0.0 {link('7.0.0')}. "
-            "The secondary analysis preserved the original event counts."
+            "The secondary analysis preserved the original event counts. "
+            + copy.COHORT_REFERENCE.replace(copy.COHORT_LINK, link("cohort-v1"))
         )
 
     def body(self, idx):
@@ -309,9 +344,9 @@ class Article:
         if idx == 2 and not self.nar:
             self.p(copy.GB_COHORT)
             self.p(
-                "Supplementary Figures 1–6 accompany the six main figures (Additional file 1). "
-                "Supplementary Tables 1–6 provide the data for the main figures. Supplementary Tables 7–12 follow "
-                "the supplementary figures in the same order (Additional file 2)."
+                "Supplementary Figures 1–7 accompany the eight main figures (Additional file 1). "
+                "Supplementary Tables 1–5 support Figures 1–5 and Table 6 supports Figure 6. Tables 7–12 cover "
+                "Supplementary Figures 1–6. Additional file 2 also contains workbooks for Figures 7 and 8 and Supplementary Figure 7."
             )
         for style, raw in self.blocks[SECTIONS[idx]]:
             if style.startswith("Heading"):
@@ -449,10 +484,10 @@ class Article:
 
     def endmatter(self):
         data = (
-            "Supplementary Tables 1–12 provide the data for the main and supplementary figures. "
+            "Additional file 2 contains Supplementary Tables 1–12 and source workbooks for Figures 7 and 8 and Supplementary Figure 7. "
             "Public datasets are identified in the text and Supplementary Tables 5, 9 and 12. The responsible institution holds the clinical "
             "registry and participant-level sequencing data. The institutional process for controlled access "
-            "and the permanent archive of the study-specific analysis scripts require confirmation."
+            "requires confirmation."
         )
         if self.nar:
             self.h("Data availability")
@@ -497,19 +532,19 @@ class Article:
             p.paragraph_format.keep_together = True
         if not self.nar:
             self.h("Figure legends")
-            for n in range(1, 7):
+            for n in platesrc.MAIN:
                 self.caption(n)
             self.h("Additional files")
             items = [
                 (
                     "PDF",
-                    "Supplementary Figures 1–6",
-                    "Legends, evidence for candidate variants, model evaluation, sequencing depth and assay comparisons.",
+                    "Supplementary Figures 1–7",
+                    "Variant evidence, model performance, depth and assay comparisons.",
                 ),
                 (
                     "ZIP",
-                    "Supplementary Tables 1–12",
-                    "One workbook with a sheet per figure, the same data in twelve CSV files and a guide to the panels.",
+                    "Supplementary Tables 1–12 and figure source data",
+                    "Twelve tables in Excel and CSV and workbooks for Figures 7 and 8 and Supplementary Figure 7.",
                 ),
             ]
             for i, (ext, header, descr) in enumerate(items, 1):
@@ -521,8 +556,10 @@ class Article:
         p = self.p(style="LegendText")
         p.add_run(title).bold = True
         p.add_run(body)
+        # Keep short legends on a single page in the line-numbered manuscript.
+        p.paragraph_format.keep_together = True
         if self.nar:
-            p.paragraph_format.keep_together = p.paragraph_format.keep_with_next = True
+            p.paragraph_format.keep_with_next = True
             alt = self.p(style="LegendText")
             alt.add_run("Alt text: ").bold = True
             alt.add_run(copy.ALT[number])
@@ -538,6 +575,8 @@ class Article:
             4: (27.8, 41.0),
             5: (28.4, 45.1),
             6: (28.4, 45.1),
+            7: (28.4, 45.1),
+            8: (28.4, 45.1),
         }
         w, h = size[number]
         sec.orientation = WD_ORIENT.LANDSCAPE if w > h else WD_ORIENT.PORTRAIT
@@ -547,7 +586,7 @@ class Article:
         sec.footer_distance = Cm(0.47)
         path = self.output.parent / f"Figures/Figure_{number}.pdf"
         box = PdfReader(path).pages[0].mediabox
-        reserve = {1: 5.0, 2: 4.5, 3: 5.2, 4: 6.3, 5: 7.6, 6: 7.6}[number]
+        reserve = {1: 5.0, 2: 4.5, 3: 5.2, 4: 6.3, 5: 7.6, 6: 8.2, 7: 5.9, 8: 6.15}[number]
         width = min(w - 2.35, (h - 2.2 - reserve) * float(box.width / box.height))
         png = subprocess.check_output(
             ["pdftocairo", "-singlefile", "-png", "-scale-to-x", "3600", "-scale-to-y", "-1", path, "-"]
@@ -568,7 +607,7 @@ class Article:
             self.body(i)
         self.endmatter()
         if self.nar:
-            for n in range(1, 7):
+            for n in platesrc.MAIN:
                 self.plate(n)
         from human_genes import format_symbols
         format_symbols(self.doc)

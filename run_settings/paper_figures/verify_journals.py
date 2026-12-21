@@ -10,7 +10,8 @@ import numpy as np
 import pymupdf as pdf
 
 from manuscript_pdf import PAPER, checksum, normalized
-from journal_assets import GB, GR, TABLES, SUPPLEMENT, table
+import publication_figures as platesrc
+from journal_assets import BIO, GB, GR, TABLES, SUPPLEMENT, table
 from journal_references import SOURCES
 
 AUDIT = PAPER / "run_settings/paper_code_review"
@@ -86,13 +87,13 @@ def proof(folder, stem):
             "Additional files",
         ]
         assert (
-            max((folder / "Figures" / f"Figure_{n}.pdf").stat().st_size for n in range(1, 7))
+            max((folder / "Figures" / f"Figure_{n}.pdf").stat().st_size for n in platesrc.MAIN)
             < 10_000_000
         )
         assert all(p.stat().st_size < 20_000_000 for p in GB.glob("Additional file *"))
     elif stem == GR_NAME:
-        assert pics == 6 and not receipt["lines"] and 0 < data["abstract_words"] <= 250
-        assert len(receipt["plates"]) == 6
+        assert pics == len(platesrc.MAIN) and not receipt["lines"] and 0 < data["abstract_words"] <= 250
+        assert len(receipt["plates"]) == len(platesrc.MAIN)
         headings = [
             "Abstract",
             "Introduction",
@@ -108,11 +109,11 @@ def proof(folder, stem):
         assert not re.findall(r"\[\w+[\w, ]*\]", words)
         with pdf.open(folder / (stem + ".pdf")) as doc:
             for num, item in receipt["plates"].items():
-                assert item["sha256"] == checksum(PAPER / f"Fig{num}/Figure_{num}.pdf")
+                assert item["sha256"] == checksum(platesrc.artwork(num))
                 first = next(
                     idx
                     for idx, p in enumerate(doc, 1)
-                    if re.search(rf"(?<!Supplemental )Fig\.\s*{num}\b", p.get_text())
+                    if re.search(rf"(?<!Supplemental )Fig\.\s*{num}[A-K]?\b", p.get_text())
                 )
                 assert 1 <= item["page"] - first <= 3, (num, first, item["page"])
     else:
@@ -123,7 +124,7 @@ def proof(folder, stem):
             "Supplemental references",
         ]
         assert pics == 0 and not tables
-        assert {"GSE280090", "GSE184269", "GSE339321", "GSE35069"} <= set(data["datasets"])
+        assert {"GSE280090", "GSE184269", "GSE339321", "GSE35069", "GSE303678", "GSE326618"} <= set(data["datasets"])
     cursor = 0
     for heading in headings:
         cursor = paragraphs.index(heading, cursor) + 1
@@ -156,9 +157,32 @@ def proof(folder, stem):
             "3q",
             "Fig. 5",
             "Fig. 6",
+            "Fig. 7",
+            "GSE303678",
+            "0.774",
+            "0.592",
+            "0.0083",
+            "Holm-adjusted P = 0.033",
+            "Holm-adjusted P = 0.067",
+            "Fig. 7E",
+            "Fig. 8",
+            "389,109",
+            "296,737",
+            "1.73",
+            "Fig. 8B",
+            "8,640 simulated mixtures",
+            "HOXB13",
+            "0.475",
+            "GSE76270",
+            "GSE58477",
+            "EBF1",
+            "4,796",
+            "ZBTB7A",
+            "0.0508",
+            "33 factors",
         ):
             assert marker in words or marker in str(tables), (stem, marker)
-        for n in range(1, 7):
+        for n in platesrc.MAIN:
             assert f"Figure {n}. " in words
     with pdf.open(folder / (stem + ".pdf")) as doc:
         # Ignore margin line numbers and the footer where a paragraph spans pages.
@@ -193,14 +217,14 @@ def proof(folder, stem):
 
 def table_check():
     from journal_assets import WORKBOOK
-    files = [TABLES / "Contents.txt", WORKBOOK, *[table(i) for i in range(1,13)]]
+    files = [TABLES / "Contents.txt", WORKBOOK, *platesrc.BOOKS, *[table(i) for i in range(1,13)]]
     for path in (GR/"Supplemental_Tables.zip", GB/"Additional file 2.zip"):
         with ZipFile(path) as archive:
             assert archive.namelist()==[f.name for f in files]
             for f in files:
                 assert sha256(archive.read(f.name)).hexdigest()==checksum(f), f.name
     assert set(GB.glob("Additional file *.zip")) == {GB/"Additional file 2.zip"}
-    print("Twelve figure tables and the matching workbook verified in both journal packages.")
+    print("Twelve figure tables and all four workbooks verified in both journal packages.")
 
 
 def artwork():
@@ -216,8 +240,8 @@ def artwork():
                 p.height, p.width, p.n
             ), page.get_text()
 
-    for n in range(1, 7):
-        original = PAPER / f"Fig{n}/Figure_{n}.pdf"
+    for n in platesrc.MAIN:
+        original = platesrc.artwork(n)
         assert checksum(GR / "Figures" / original.name) == checksum(original)
         gb = GB / "Figures" / original.name
         if n != 3:
@@ -267,18 +291,18 @@ def main():
     table_check()
     supplemental = collect(
         GR / "Supplemental_Material.pdf",
-        [("Supplemental text", GR / "Supplemental_Text.pdf"), ("Supplemental Figures 1–6", SUPPLEMENT)],
+        [("Supplemental text", GR / "Supplemental_Text.pdf"), ("Supplemental Figures 1–7", SUPPLEMENT)],
     )
-    assert supplemental["pages"] == appendix["pages"] + 6
+    assert supplemental["pages"] == appendix["pages"] + 7
     review = collect(
         DOSSIERS / (GB_NAME + "_review.pdf"),
         [
             ("Genome Biology manuscript", GB / (GB_NAME + ".pdf")),
-            *[(f"Figure {i}", PAPER / f"Fig{i}/Figure_{i}.pdf") for i in range(1, 7)],
+            *[(f"Figure {i}", platesrc.artwork(i)) for i in platesrc.MAIN],
             ("Additional file 1", SUPPLEMENT),
         ],
     )
-    assert review["pages"] == gb["pages"] + 12
+    assert review["pages"] == gb["pages"] + len(platesrc.MAIN) + 7
     joint = collect(
         DOSSIERS / (GR_NAME + "_review.pdf"),
         [
@@ -287,21 +311,37 @@ def main():
         ],
     )
     assert joint["pages"] == gr["pages"] + supplemental["pages"]
+    for path in [PAPER / "OncoTracer_Bioinformatics.pdf", PAPER / "OncoTracer_Bioinformatics.docx"]:
+        assert checksum(path) == checksum(BIO / path.name)
+    for i in platesrc.MAIN:
+        path = platesrc.artwork(i)
+        assert checksum(path) == checksum(BIO / "Figures" / path.name)
+    assert checksum(BIO / "Supplementary_Figures.pdf") == checksum(SUPPLEMENT)
+    assert checksum(BIO / "Supplementary_Tables.zip") == checksum(GB / "Additional file 2.zip")
+    bio = collect(
+        DOSSIERS / "OncoTracer_Bioinformatics_review.pdf",
+        [
+            ("Graphical abstract", BIO / "Graphical_Abstract/OncoTracer_graphical_abstract.pdf"),
+            ("Bioinformatics manuscript", BIO / "OncoTracer_Bioinformatics.pdf"),
+            ("Supplementary figures", BIO / "Supplementary_Figures.pdf"),
+        ],
+    )
     checks = {
         str(p.relative_to(PAPER)): checksum(p)
-        for folder in (GR, GB)
+        for folder in (GR, GB, BIO)
         for p in sorted(folder.rglob("*"))
         if p.is_file() and not p.name.startswith(".")
     }
     state = dict(
         working_files=checks,
+        bioinformatics=bio,
         genome_biology=review,
         genome_research=joint,
         supplemental=supplemental,
         source=checksum(PAPER / "OncoTracer_Bioinformatics.docx"),
     )
     (AUDIT / "journal_packages.json").write_text(json.dumps(state, indent=2) + "\n")
-    print("Verified both reading copies and journal directories.")
+    print("Verified three reading copies and journal directories.")
 
 
 if __name__ == "__main__":

@@ -14,14 +14,14 @@ import pymupdf as pdf
 PAPER = Path(__file__).resolve().parents[2]
 AUDIT = PAPER / "run_settings/paper_code_review"
 DOSSIERS = PAPER / "dossiers"
-JOURNALS = ("Genome_Biology", "Genome_Research")
+JOURNALS = ("Genome_Biology", "Genome_Research", "Bioinformatics")
 
 
 def page_checks(path):
     with pdf.open(path) as doc:
-        assert len(doc) >= 6
+        assert len(doc) >= 7
         return [sha256(doc[i].get_pixmap(matrix=pdf.Matrix(1.3, 1.3)).samples).hexdigest()
-                for i in range(len(doc)-6, len(doc))]
+                for i in range(len(doc)-7, len(doc))]
 
 
 def table(n):
@@ -55,6 +55,39 @@ def check_results():
         raw=eligible[region(r)]
         for col in ("mean_marker","background_marker"):
             assert isclose(float(raw[col]),float(r[col]))
+    marrow= [r for r in table(6) if r["section"]=="marrow_nuclei"]
+    with (PAPER/"Fig6/source_data/marrow_objects.tsv").open() as f:
+        valid_marrow = {region(r): r for r in csv.DictReader(f,delimiter="\t") if r["status"]=="included"
+                        and r["marker"]!="Actin" and (r["marker"]!="ZEB2" or r["series"]=="CD20-ZEB2")}
+    assert len(marrow)==len(valid_marrow) and set(map(region,marrow))==set(valid_marrow)
+    for obs in marrow:
+        entry=valid_marrow[region(obs)]
+        assert entry["marker_clipped"]==entry["dapi_clipped"]=="False"
+        assert obs["detector"] == entry["detector"]
+        if obs["series"] == "CD3-Ki67":
+            assert obs["detector"] == {"Ki-67":"green", "CD3":"red"}[obs["marker"]]
+        assert isclose(float(obs["corrected_mfi"]),float(entry["corrected_mfi"]))
+    summaries = [r for r in table(6) if r["section"]=="marrow_signals"]
+    assert len(summaries) == 6
+    assert {(r["series"], r["marker"]) for r in summaries} == {(r["series"],r["marker"]) for r in marrow}
+    for stat in summaries:
+        v=[r for r in marrow if r["series"]==stat["series"] and r["marker"]==stat["marker"]]
+        assert len(v)==int(float(stat["n"]))
+        assert sum(float(r["mean_marker"])>float(r["cutoff_p99"]) for r in v)==int(float(stat["above_count"]))
+        count=sum(r["image_positive"]=="True" for r in v)
+        assert count==int(float(stat["positive_count"])) and isclose(float(stat["positive_pct"]),100*count/len(v))
+    splits = [r for r in table(6) if r["section"]=="marrow_intensity"]
+    assert len(splits)==6 and set(r["marker"] for r in splits)=={"CD20","CD3","ZEB1","ZEB2","MYC","Ki-67"}
+    for stat in splits:
+        marker_rows = [r for r in marrow if r["series"]==stat["series"] and r["marker"]==stat["marker"]]
+        assert len(marker_rows)==int(float(stat["n"]))
+        for r in marker_rows:
+            above = float(r["corrected_mfi"])>=float(stat["threshold_mfi"])
+            assert r["intensity_group"]==("High" if above else "Low")
+        for label in ("high","low"):
+            count = sum(r["intensity_group"].lower()==label for r in marker_rows)
+            assert count==int(float(stat[label+"_n"]))
+            assert isclose(100*count/len(marker_rows),float(stat[label+"_pct"]),rel_tol=1e-6)
     fields = {}
     for row in measurements:
         key = tuple(row[k] for k in ("sample","series","field","marker","roi"))
@@ -88,12 +121,19 @@ def check_results():
 def check_reading_copy(path):
     with pdf.open(path) as doc:
         words = ' '.join(' '.join(page.get_text().split()) for page in doc)
-    assert not re.search(r'\bSupplement(?:ary|al) Fig(?:ure)?\.? [78]\b',words)
+    assert not re.search(r'\bSupplement(?:ary|al) Fig(?:ure)?\.? [89]\b',words)
     assert not re.search(r'\bSupplement(?:ary|al) Tables? (?:1[3-9]|[23][0-9])\b', words)
+    with (PAPER / "Fig6/source_data/marrow_intensity.tsv").open() as f:
+        records = list(csv.DictReader(f, delimiter="\t"))
+    assert len(records)==6 and [r["series"] for r in records if r["marker"]=="ZEB2"]==["CD20-ZEB2"]
+    for r in records:
+        stat = f"{r['high_n']} of {r['n']} ({float(r['high_pct']):.1f}%)"
+        assert stat in words, (path, r["marker"], stat)
+    assert all(v not in words for v in ("415 H&E","erythroid-like","ResNet-18","228 of 766","10 of 17 (58.8%)","{ZEB2-MYC}","ZEB2 (MYC)"))
     assert 'relative to DAPI' not in words and 'Signal / DAPI' not in words
     for stale in (r"\n Supplement", "0.38 and 0.41","Open circles indicate antibody saturation","109, 247 and 305"):
         assert stale not in words, (path,stale)
-    for term in ('MFI', '1,021', '417', '0.66', '0.37','0.03','0.49',  '0.77', '0.023', '630', '648', '64.3%', '70.5%', '78.7%', '73.5%', '78.3%', '84.2%', '0.219', '661', '77 and 97',
+    for term in ('GSE303678', '0.774', '8,374', 'MFI', '1,021', '417', '0.66', '0.37','0.03','0.49',  '0.77', '0.023', '630', '648', '64.3%', '70.5%', '78.7%', '73.5%', '78.3%', '84.2%', '0.219', '661', '77 and 97',
                  '256 and 262', 'hospital clinicians', 'pathologists', 'FFPE', 'Feinberg-Gorenshtein'):
         assert term in words, (path, term)
 
@@ -101,10 +141,11 @@ def check_reading_copy(path):
 def main():
     combined = DOSSIERS/'OncoTracer_supplementary_figures.pdf'
     with pdf.open(combined) as doc:
-        assert len(doc)==6
-        assert [x[1] for x in doc.get_toc()]==[f'Supplementary Figure {i}' for i in range(1,7)]
-        assert len(set(page_checks(combined)))==6
-        assert 'GSE184269' in doc[-1].get_text() and 'This Study' in doc[-1].get_text()
+        assert len(doc)==7
+        assert [x[1] for x in doc.get_toc()]==[f'Supplementary Figure {i}' for i in range(1,8)]
+        assert len(set(page_checks(combined)))==7
+        assert "PDGFRA" in doc[-1].get_text()
+        assert 'GSE184269' in doc[-2].get_text() and 'This Study' in doc[-2].get_text()
     baseline = page_checks(combined)
     paths = [PAPER/'Genome_Biology/Additional file 1.pdf', PAPER/'Genome_Research/Supplemental_Material.pdf']
     for target in JOURNALS:
@@ -121,7 +162,7 @@ def main():
     result=dict(pages=baseline,verified_journal_pdfs=[str(p.relative_to(PAPER)) for p in paths],
                 resolution_scale=1.3, evidence_checked=[3,5,6])
     (AUDIT/'supplement_appearance.json').write_text(json.dumps(result,indent=2)+'\n')
-    print('Six supplement pages match in all four PDFs. Histology, motif replication, stain intensities and paired associations agree.')
+    print('All seven supplementary pages match across the three journal versions. Histology, motif replication, stain intensities and paired associations agree.')
 
 
 if __name__ == '__main__':

@@ -14,3 +14,4 @@ esac
 "$py" Fig6/scripts/molecules.py
 bash run_settings/paper_figures/export.sh Fig6
 "$py" Fig6/scripts/validate.py
+"$py" Fig6/scripts/channel_review.py

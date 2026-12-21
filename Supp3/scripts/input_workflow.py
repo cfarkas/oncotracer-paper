@@ -14,7 +14,10 @@ from reference_refit import result_path
 
 PAGE_WIDTH, PAGE_HEIGHT = 648, 886
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from run_settings.paper_figures.supplement_style import INK
+from run_settings.paper_figures.supplement_style import INK, TEAL, RUST, PURPLE
+
+# Categorical colors for the three largest contributors in the illustrated mixture.
+MIXTURE_COLORS = (RUST, TEAL, PURPLE, "#c9d1d5")
 
 
 def training_design(paper, run, routes, choice, displayed):
@@ -120,14 +123,14 @@ def workflow_examples(paper, run, design):
     dominant = np.argsort(-truth[idx],kind='stable')[:3]
     remaining = np.ones(len(labels),dtype=bool)
     remaining[dominant] = False
-    groups = [(str(labels[j]),str(palette.loc[labels[j],'display_label']),str(palette.loc[labels[j],'color']),
-               float(truth[idx,j]),float(predicted[idx,j])) for j in dominant]
-    groups.append(('other','Other types','#bcbab7',float(truth[idx,remaining].sum()),float(predicted[idx,remaining].sum())))
+    groups = [(str(labels[j]),str(palette.loc[labels[j],'display_label']),MIXTURE_COLORS[i],
+               float(truth[idx,j]),float(predicted[idx,j])) for i,j in enumerate(dominant)]
+    groups.append(('other','Other types',MIXTURE_COLORS[-1],float(truth[idx,remaining].sum()),float(predicted[idx,remaining].sum())))
     example['groups'] = [dict(state=state,label=name,color=color,known=known,estimated=est)
                          for state,name,color,known,est in groups]
     clinical_values = pd.read_csv(clinical,sep='\t')
     if set(clinical_values.method) != {design['blood']} or set(palette.index) != set(labels):
-        raise ValueError('Clinical fractions or colors disagree with the selected method.')
+        raise ValueError('Clinical fractions or cell types disagree with the selected method.')
     matrix = clinical_values.pivot(index='sample',columns='cell_type',values='selected_fraction')[palette.index]
     matrix = matrix.dropna(how='all').sort_index()
     if matrix.shape != (design['coverage']['Blood17'][0],design['blood_types']) or not np.allclose(matrix.sum(axis=1),1) or matrix.isna().any().any():

@@ -45,7 +45,7 @@ def verify(folder):
 def evaluate(stage, folder):
     inputs = DEST / stage
     out = folder / "source_data"
-    shutil.copytree(OUT, out)
+    shutil.copytree(OUT, out, ignore=shutil.ignore_patterns("public_autosomal_depth.tsv"))
     (folder / "provenance").mkdir()
     shutil.copyfile(inputs / "verified.tsv", folder / "provenance/assigned_bams.tsv")
     shutil.copyfile(BASE / "provenance/environment.txt", folder / "provenance/environment.txt")
@@ -161,18 +161,27 @@ The comparison uses {span}. The ONT barcode sheet maps all four runs back to VQL
 | Spearman correlation across {len(cur)} factors | {rho[0]:.3f} | {rho[1]:.3f} |
 | Same direction among {n} locally significant factors | {same[0]}/{n} | {same[1]}/{n} |
 
-Panels E, G and K contain the new public data. The underlying study estimates were checked against the original tables. Four specimens remain below the eight-donor requirement for the block screen. This is a depth and reproducibility check. Extra technical runs do not establish clinical validity. No clinical prediction was retrained.
+Panels G and K contain the new public data. Panel E compares local peripheral blood groups. The underlying study estimates were checked against the original tables. Four specimens remain below the eight-donor requirement for the block screen. This is a depth and reproducibility check. Extra technical runs do not establish clinical validity. No clinical prediction was retrained.
 
 See the [baseline design](../../README.md), [comparison by factor](source_data/public_comparison.tsv) and [core coverage](source_data/public_cores.tsv).
 """
     (folder / "README.md").write_text(notes)
     story = (BASE / "Figure_7_legend.txt").read_text()
-    old_text = "four public Oxford Nanopore barcodes (ONT 2026.11, REP1)"
+    old_text = "four public EPI2ME tumors (run 1, first batch) at 0.16–0.21× aligned autosomal depth"
     assert old_text in story
+    depth = ""
+    if stage == "complete" and total == 272:
+        from public_depth import summarize
+        summarize(folder)
+        coverage = read("public_autosomal_depth")
+        per_run = coverage.depth_x
+        pooled = coverage.groupby("specimen").depth_x.sum()
+        depth = (f". Aligned autosomal depth was {per_run.min():.2f}–{per_run.max():.2f}× per run "
+                 f"and {pooled.min():.2f}–{pooled.max():.2f}× after pooling")
     story = story.replace(
         old_text,
-        f"four public Oxford Nanopore specimens (ONT 2026.11). Each public specimen pools {span} across four technical runs",
-    ).replace("donors or barcodes", "donors or public specimens")
+        f"four public EPI2ME tumors. Each public specimen pools {span} across four technical runs{depth}",
+    )
     (folder / "Figure_7_legend.txt").write_text(story)
     print(notes, flush=True)
 

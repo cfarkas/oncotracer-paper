@@ -314,6 +314,11 @@ def motif_data(regional):
     examples = reg("examples")
     clinical = pd.concat([plots, examples],ignore_index=True,sort=False)
     clinical["study"] = clinical.study.replace({"local":"This Study","external":"GSE280090"})
+    points = tf("motif_patient_means")
+    # The displayed quantity is the positive drop from flanking DNA to the motif.
+    points = points[["cohort","group","center_pct","flank_pct","delta_pp"]].copy()
+    points["flank_minus_center_pp"] = -points.pop("delta_pp")
+    assert len(points) == 45 and np.allclose(points.flank_minus_center_pp,points.flank_pct-points.center_pct)
     tests = tf("cancer_contrasts")
     assert len(tests)==6032 and len(tests.matrix.unique())==754
     local = tf("tf_cohort_tests")
@@ -341,6 +346,8 @@ def motif_data(regional):
         ("E","cancer_contrasts",tests),
         ("F","aligned_calls",tf("cancer_calls")),
         ("H","motif_transfer",reg("motif_transfer")),
+        ("H","motif_point_means",points),
+        ("H","motif_group_tests",tf("motif_group_tests")),
         ("I","zeb_tests",tf("tf_zeb_tests")),
         ("I","zeb_loci",tf("tf_zeb_loci")),
         ("J","clinical_points",clinical),
@@ -359,8 +366,10 @@ def case_data(retained):
     cases=case("case_summary")
     changes=retained[retained["sample"].isin(cases["sample"])]
     columns="sample scale region chrom start end log2_relative decision panels_tested panels_gain panels_loss"
-    scores=case("case_curves").groupby(["sample","model","label","retained_pct"],as_index=False).agg(
-        draws=("score","size"),median_score=("score","median"),
+    curves=case("case_curves")
+    curves["top"]=curves.winner.eq(curves.label)
+    scores=curves.groupby(["sample","model","label","retained_pct"],as_index=False).agg(
+        draws=("score","size"),top_draws=("top","sum"),median_score=("score","median"),
         q25=("score",lambda v:v.quantile(.25)),q75=("score",lambda v:v.quantile(.75)),
         median_alternative=("alternative_score","median"))
     # Each eligible mask contributes one nuclear and one annular measurement.
@@ -386,10 +395,44 @@ def case_data(retained):
     associations=case("stain_associations")
     assert len(cells)==pairs.nuclei.sum()==1021
     assert cells.complete_pair.sum()==2*associations.nuclei.sum()==834
+    intensities = case("marrow_intensity")
+    assert len(intensities) == 6 and intensities.marker.is_unique
+    assert intensities.median_mfi.is_monotonic_increasing
+    assert intensities.loc[intensities.marker.eq("ZEB2"), "series"].item() == "CD20-ZEB2"
+    keys = ["sample", "series", "marker", "roi"]
+    panel = intensities[keys]
+    marrow = case("marrow_objects").merge(panel, on=keys, validate="many_to_one")
+    eligible = marrow[marrow.status.eq("included")].copy()
+    # Excluded regions have an empty call. Parse True/False only after filtering.
+    calls = eligible.image_positive.astype(str)
+    assert calls.isin(["True","False"]).all()
+    eligible["image_positive"] = calls.eq("True")
+    assert not eligible[["dapi_clipped", "marker_clipped"]].any().any()
+    assert not eligible.duplicated(["series", "field", "nucleus_id", "marker"]).any()
+    summary = case("marrow_signals").merge(panel, on=keys, validate="one_to_one")
+    for r in summary.itertuples():
+        observed = eligible[(eligible.series==r.series)&(eligible.marker==r.marker)]
+        assert len(observed)==r.n and observed.above_p99.sum()==r.above_count
+        assert np.isclose(observed.corrected_mfi.median(), r.median_mfi)
+        assert observed.image_positive.sum()==r.positive_count and np.isclose(100*r.positive_count/r.n,r.positive_pct)
+    eligible = eligible.merge(intensities[keys + ["threshold_mfi"]], on=keys,
+                              how="left", validate="many_to_one")
+    assert eligible.threshold_mfi.notna().all()
+    eligible["intensity_group"] = np.where(
+        eligible.corrected_mfi >= eligible.threshold_mfi, "High", "Low")
+    for r in intensities.itertuples():
+        obs = eligible[(eligible.series == r.series) & (eligible.marker == r.marker)]
+        assert len(obs) == r.n and obs.intensity_group.eq("High").sum() == r.high_n
+        assert np.isclose(r.median_mfi, obs.corrected_mfi.median())
+        assert obs.intensity_group.eq("Low").sum() == r.low_n
+    excluded = marrow.groupby(["sample","series","marker","status"],as_index=False).size()
+    excluded.rename(columns={"size":"n_objects"},inplace=True)
     return [
         ("A, G","case_summary",cases),
         ("A, G","copy_number",changes[columns.split()]),
         ("A, G","classifier_curves",scores),
+        ("G","lineage_intervals",case("case_lineage_intervals")),
+        ("H","paired_read_percentages",case("centered_pairs","sample molecule stratum distance TSS_pct CTCF_pct").query("sample=='LocalStudya2d6a6a8276176f8'")),
         ("B, H","centered_profiles",case("centered_profiles")),
         ("C, I","paired_donors",case("paired_donors")),
         ("C, I","paired_tests",case("paired_tests")),
@@ -406,8 +449,16 @@ def case_data(retained):
         ("D, J","mask_sensitivity",case("mask_sensitivity")),
         ("D, J","aif1_check",case("aif1_check")),
         ("D, J","leading_windows",case("windows").query("rank <= 5")),
-        ("E","flow_markers",case("flow_markers","sample marker threshold_linear n_positive positive_percent_parent n_acquired n_total_singlets median_fluorescence_linear")),
+        ("S6H","flow_sensitivity",case("flow_sensitivity").query("sample in ['LocalStudy6f449086d666035d','LocalLocal2a9e7f04d339fba9','LocalStudy581b0c2270ee518b','LocalStudy3298ea3d4d3e2f97','LocalStudya5b177f093cfd0fa']")),
+        ("E, S6H","flow_markers",case("flow_markers","sample marker threshold_linear n_positive positive_percent_parent n_acquired n_total_singlets median_fluorescence_linear")),
         ("E","quadrants",case("flow_quadrants").query("sample=='LocalStudy6f449086d666035d' and x_marker=='CD13'")),
+        ("F","marrow_signals",summary),
+        ("F","marrow_intensity",intensities),
+        ("F","marrow_intensity_checks",case("marrow_intensity_checks")),
+        ("F","marrow_cd20_fit",case("marrow_cd20_fit")),
+        ("F","marrow_counts",excluded),
+        ("F","marrow_crops",case("marrow_crops")),
+        ("F","marrow_nuclei",eligible.drop(columns=["status","dapi_clipped","marker_clipped"])),
         ("K","image_fields",case("microscopy_fields").drop(columns="sha256")),
         ("K","stain_pairs",pairs), ("K","stain_associations",associations),
         ("K","stain_nuclei",cells),
@@ -468,7 +519,13 @@ def depth_data():
         replicates=("replicate","size"),mean_error_pp=("error_pp","mean"),mean_estimated_glu=("estimated_glu","mean"))
     splits=ext("split")
     splits=splits[splits.groupby(["study","sample","mark"]).budget.transform("size")==6].copy()
-    splits["study"]=splits.study.replace({"ONT 2026.11":"ONT Open Data"})
+    splits["study"]=splits.study.replace({"ONT 2026.11":"Public EPI2ME"})
+    # Barcoded_WGS_barcodes.csv uses this mapping only for the first multiplex run.
+    first_run = {"REP1_barcode01": "VQL", "REP1_barcode02": "6RC",
+                 "REP1_barcode03": "FLU", "REP1_barcode04": "CAF"}
+    external = splits.study.eq("Public EPI2ME")
+    assert set(splits.loc[external, "sample"]) == set(first_run)
+    splits.loc[external, "epi2me_specimen"] = splits.loc[external, "sample"].map(first_run)
     signature=d("all_signature")
     signature["observed_paired_pct"]=100*signature.normal_beta+signature.difference_pp
     return [("A–B","mixture_scores",d("mixture_scores")),
@@ -500,13 +557,13 @@ GUIDE = [
     "Histology and variant counts use the same 17 cases. The 78 Pearson correlations retain the original false discovery rates. Template counts refer to the selected variants.",
     "Fractions and bootstrap limits use a 0–1 scale. G reports unadjusted two-sided Student tests for all 17 cell types, sensitivity analyses and the five leading gene-overlapping CpGs per displayed comparison. B-lineage ranking is retrospective.",
     "Center values use 200-bp windows. The E contrasts include all 6,032 tests. Read states 1, 2 and 3 indicate unmodified cytosine, 5mC and 5hmC. J retains plotted measurements, selected regional comparisons and complete family totals. All adjusted values use the original testing families.",
-    "The cultured cells come from one specimen. In K, subtract the field background from the mean antibody intensity in the nucleus or its 3-µm ring. Boxplots use the median, quartiles and 5th and 95th percentiles divided by 1,000. Match by series, field and nucleus_id. For within-field comparisons, relative_mfi divides corrected_mfi by the median for that marker and field. A saturated antibody pixel excludes that region. Associations require two unsaturated regions (complete_pair). Low and high denote the bottom and top nuclear quartiles of complete pairs in each field. Panel F awaits histology.",
+    "Each culture came from one specimen. S6H uses flow_sensitivity with four thresholds per marker, expressed as percentages of unstained events. Panel F shows cultured LocalStudy6f449086d666035d cells. In marrow_intensity, rows follow increasing median_mfi in detector units. High and low divide eligible regions at the cut minimizing within-group squared error in corrected MFI for each marker and scan. Actin and the ZEB2 channel paired with MYC appear only in images. All panel F ZEB2 statistics use the CD20 scan. In marrow_intensity_checks, high_all_n applies the refitted threshold to all eligible regions and held_out_agree_n counts unchanged assignments on the omitted tile. Display maxima apply only to images. G gives the 5th and 95th percentiles of four Tian fractions in 100 joint whole-read bootstraps. H lists modified CpG percentages within 500 bp of each anchor and separation in bp. For comparison, positive_pct uses the separate background or mixture rule specified in image_rule. CD20 bright requires signal above background and at least 0.95 membership in the brighter of two Gaussian components fitted to corrected_mfi. In marrow_cd20_fit, omitted_tile 0 denotes all rings, other rows omit one tile. The thresholds are exploratory, without matched negative stains. Each series has 16 tiles. The detector column identifies the channel used for each measurement. In the CD3–Ki-67 scan, green measures nuclear Ki-67 and red measures perinuclear CD3. In marrow_signals, pct_above uses the 99th percentile of tile background. pct_p975 and pct_p995 use 97.5 and 99.5%. Counts reflect technical thresholds. A saturated antibody region or DAPI nucleus is excluded from F. Use series, field, nucleus_id and marker to match observations. For the LocalStudya2d6a6a8276176f8 culture in K, subtract the field background from the mean antibody intensity in the nucleus or its 3-µm ring. Boxplots use the median, quartiles and 5th and 95th percentiles divided by 1,000. Match by series, field and nucleus_id. For within-field comparisons, relative_mfi divides corrected_mfi by the median for that marker and field. A saturated antibody pixel excludes that region. Associations require two unsaturated regions (complete_pair). In K only, low and high denote the bottom and top nuclear quartiles of complete pairs in each field.",
     "Each row is one specimen and gene pair. Breakends are one-based. The same candidates are shown in Figure 2E.",
     "Depth counts refer to coding bases. The P/LP subset comprises pathogenic and likely pathogenic annotations. Template support alone cannot establish germline origin.",
     "Three grouped folds and GSE35069 informed selection. Panel A shows a held-out GSE184269 mixture. The estimated fraction is the mean of the encoder–decoder and BRM columns. Counts refer to its first three observed regions. Fraction error is half the summed absolute error across cell types in percentage points.",
     "The known threshold is 5%. In the curve only the call threshold varies. Positive and negative counts refer to cell-type calls within mixtures. Precision, recall and F1 use a 0–1 scale.",
-    "F uses seven paired donors. G tests local donors after local training or addition of GSE280090 cases. Scores are percentages averaged across 12 draws at 0.03×. Recall and native-depth rates are proportions. Changes use percentage points. Paired tests swap all calls per donor. External cases test local fits only. No external controls.",
-    "Depth is in genome equivalents. Correlations compare chromosome-level rates. Clinical samples are subsampled 12 times per depth. Sorted neuron mixtures use GSE339321. External series are labeled separately from This Study.",
+    "F uses paired specimens from five patients with ALL and two controls. G tests local participants after local training or addition of GSE280090 cases. Scores are percentages averaged across 12 draws at 0.03×. Recall and native-depth rates are proportions. Changes use percentage points. Paired tests swap all calls per participant. External cases test local fits only. No external controls.",
+    "Depth is in genome equivalents. Correlations compare chromosome-level rates. Clinical samples are subsampled 12 times per depth. Sorted neuron mixtures use GSE339321. Public EPI2ME identifies the first batch from run 1. The specimen codes are VQL (B-cell non-Hodgkin lymphoma), 6RC (oligodendroglioma), FLU (astrocytoma) and CAF (meningioma).",
 ]
 
 
@@ -517,7 +574,10 @@ def publish(check=False):
         fcntl.flock(lock,fcntl.LOCK_EX)
         with tempfile.TemporaryDirectory(dir=OUTPUT) as directory:
             tmp=Path(directory)
-            lines=["Source data for Figures 1–6 and Supplementary Figures 1–6", "",
+            lines=["Source data for Figures 1–8 and Supplementary Figures 1–7", "",
+                   "Figure_7_source_data.xlsx gives the data for panels A–K, including four pooled EPI2ME tumors.",
+                   "Figure_8_source_data.xlsx covers leukemia scores, blast measurements and factor methylation. Supplementary_Figure_7_source_data.xlsx covers the domain analyses.",
+                   "Tables 1–5 support Figures 1–5. Table 6 supports Figure 6 and S6H. Tables 7–12 support Supplementary Figures 1–6.", "",
                    "Filter by section and source_panel. Blank cells indicate unavailable values or fields used by another section. Percentages use pct, percentage-point differences use pp. The workbook groups each panel under its own column headings.", ""]
             for n, blocks in core_data():
                 assert len(set(b[1] for b in blocks))==len(blocks)

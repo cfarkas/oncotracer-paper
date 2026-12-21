@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import publication_figures as platesrc
 import re
 import subprocess
 import sys
@@ -42,7 +43,7 @@ def render(path):
                 if not hit:
                     assert len(normalized(txt)) > 8, ("Empty page", number)
                     continue
-                match = re.search(r"Figure\s+([1-6])\.", txt)
+                match = re.search(r"Figure\s+([1-8])\.", txt)
                 assert has_art and len(hit) == 1 and match, ("Missing caption", number, txt[:135])
                 idx = match[1]
                 for expected in (info["captions"][idx], info["alt"].get(idx, "")):
@@ -58,7 +59,7 @@ def render(path):
                     page=number, width_mm=round(r.width * 25.4 / 72, 1), sha256=checksum(original)
                 )
             if has_art:
-                assert list(plates) == list("123456")
+                assert list(plates) == [str(n) for n in platesrc.MAIN]
                 toc = document.get_toc() + [
                     [1, "Figure " + idx, meta["page"]] for idx, meta in plates.items()
                 ]

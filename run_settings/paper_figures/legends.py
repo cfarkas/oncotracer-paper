@@ -48,11 +48,11 @@ def figure_caption(folder, paper, pages):
                     "No clinical percentage matched the specimen, date, cell type and DNA denominator.")
         return ("Figure 4. Cell composition from native DNA methylation. "
                 "(A) t-SNE of 5mC and 5hmC at jointly covered CpGs in 26 of 27 libraries, colored by diagnosis. "
-                f"(B, C) EB50 is {blood}. Gray bars in C and E indicate lineage totals and colored bars indicate cell types. Black dots in C show nonnegative least squares (NNLS). {clinical} "
-                f"(D–F) Central nervous system (CNS) DNA fractions were estimated by {cns}. "
+                f"(B, C) Blood and marrow from nine patients with leukemia and seven controls. EB50 is {blood}. Gray bars in C and E indicate lineage totals and colored bars indicate cell types. Black dots in C show nonnegative least squares (NNLS). {clinical} "
+                f"(D–F) Central nervous system (CNS) DNA fractions were estimated by {cns} for 11 libraries from ten patient codes. "
                 "The Tian atlas provides four lineages (D) and seven cell types (E). The Zhou atlas provides 38 states (F). "
                 "Gray rows indicate insufficient coverage. Dots in F flag a 90% read-bootstrap interval wider than 30 percentage points or a 90th-percentile simulation error above 20 points. "
-                "(G) Six acute lymphoblastic leukemia (ALL) cases and seven peripheral-blood controls. Shapes identify specimen types. Bars show means ± SD. "
+                "(G) Six patients with acute lymphoblastic leukemia (ALL) and seven peripheral-blood controls. Shapes identify specimen types. Bars show means ± SD. "
                 "Of 17 types, we show the five with raw P < 0.05, monocytes and the next lowest P, ordered by two-sided unpaired Student’s t-test. HSC/MPP denotes hematopoietic stem cells and multipotent progenitors. "
                 "The B-lineage analysis ranks cases and controls separately from the composition estimates.")
     if folder == "Supp3":

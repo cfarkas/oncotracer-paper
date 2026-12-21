@@ -17,7 +17,7 @@ from matplotlib.ticker import NullLocator
 
 page = SupplementPage(
     6,
-    1220,
+    1490,
     {
         "A": [0, 0, 264, 264],
         "B": [264, 0, 1120, 264],
@@ -26,6 +26,7 @@ page = SupplementPage(
         "E": [0, 566, 638, 916],
         "F": [638, 566, 1120, 916],
         "G": [0, 916, 1120, 1220],
+        "H": [0, 1220, 1120, 1490],
     },
 )
 SCALE = page.SCALE
@@ -64,8 +65,10 @@ def titration():
     data = read("mixture_scores")
     clinical = read("clinical_depth")
     group = data.groupby("depth")
-    panel("A", "Library depth")
-    label(147, 49, "Blood and marrow", 12, "bold", align="center")
+    panel("A", "Blood and marrow depth")
+    samples = clinical["sample"].drop_duplicates()
+    controls = int(samples.str.startswith("CTRL").sum())
+    label(147, 49, f"Patients ({len(samples)-controls}) + controls ({controls})", 12, "bold", align="center")
     n = group["sample"].nunique()
     ax = depth_axis(49, 203)
     ax.set(ylim=(0, 19), yticks=[0, 4, 8, 12, 16], ylabel="Libraries")
@@ -155,7 +158,7 @@ def neurons():
         y = donors[name]
         ax.scatter([i] * len(y), y, c=c, marker="os^"[i], s=46 * SCALE**2, ec="white", lw=0.5 * SCALE, zorder=3)
         ax.plot([i - 0.17, i + 0.17], [y.mean()] * 2, c=INK, lw=2.25 * SCALE, zorder=4)
-    label(587, 314, "Error by donor", 13, "bold", align="center")
+    label(587, 314, f"Error by reference donor ({len(donors)})", 13, "bold", align="center")
     legend(950, 314, [(k, c, m, 1) for k, c, m in zip(["5mC only", "Pooled", "Separate"], hues, "os^")])
     ax = axes(798, 338, 295, 169)
     ticks = [0, 25, 50, 75, 100]
@@ -213,7 +216,7 @@ def signature():
         ax.text(
             (start + end) / 2,
             1.12,
-            ("Control" if i == 0 else group) + f"  n={len(sub)}",
+            ("Controls" if i == 0 else group) + f" ({len(sub)})",
             color=INK,
             ha="center",
             va="bottom",
@@ -300,8 +303,8 @@ def comparable_coverage():
     stats = stats[stats.groupby(["study", "sample", "mark"]).budget.transform("size") == 6]
     for j, (study, x) in enumerate([("This Study", 69), ("GSE237874", 438), ("ONT 2026.11", 807)]):
         sub = stats[stats.study == study]
-        name = "ONT Open Data" if study == "ONT 2026.11" else study
-        label(x + 145, 968, f"{name}   ·   n={sub['sample'].nunique()}", 14, "bold", align="center")
+        name = "Public EPI2ME" if study == "ONT 2026.11" else study
+        label(x + 145, 968, f"{name}   ·   {sub['sample'].nunique()} libraries", 14, "bold", align="center")
         ax = axes(x, 990, 291, 168)
         ax.set(
             xlim=(-0.24, 5.24),
@@ -335,6 +338,51 @@ def comparable_coverage():
             )
 
 
+
+def culture_gates():
+    """Show the primary flow gate and its sensitivity in the same five cultures."""
+    source=Path(__file__).resolve().parents[2]/"Fig6/source_data"
+    data=pd.read_table(source/"flow_sensitivity.tsv")
+    styles=[("LocalStudy6f449086d666035d","AML",RUST,"o"), ("LocalLocal2a9e7f04d339fba9","AML","#d88b12","s"),
+            ("LocalStudy581b0c2270ee518b","ALL","#106f83","^"), ("LocalStudy3298ea3d4d3e2f97","ALL","#23569c","D"),
+            ("LocalStudya5b177f093cfd0fa","ALL",PURPLE,"v")]
+    marks=["CD13","CD11b","CD34"]
+    gates=[.05,.1,1.,5.]
+    value=data.set_index(["sample","marker","max_negative_positive_percent"]).positive_percent_parent
+    panel("H","Flow cytometry of primary leukemia cultures")
+    label(180,1275,"Positive singlets (%)",13.0,"bold",align="center")
+    for j,m in enumerate(marks):
+        label(188+j*66,1298,m,11.8,"bold",align="center")
+    for i,(code,diagnosis,color,symbol) in enumerate(styles):
+        y=1310+i*28
+        # The symbol and color identify the same culture in all three plots.
+        ax=axes(12,y+6,16,16)
+        ax.scatter([0],[0],s=48*SCALE**2,c=color,marker=symbol,linewidths=0)
+        ax.set_axis_off()
+        label(33,y+14,code,11.7,"bold",color)
+        label(135,y+14,diagnosis,11.0,"normal",align="center")
+        for j,m in enumerate(marks):
+            v=value.loc[(code,m,gates[0])]
+            page.tile(155+66*j,y,66,28,v/100,f"{v:.2f}",size=12,bold=i==0)
+    page.frame(155,1310,198,140)
+    for j,m in enumerate(marks):
+        x=422+j*238
+        label(x+99,1275,m,13.0,"bold",align="center")
+        ax=axes(x,1296,197,137)
+        ax.set(xticks=range(4),xticklabels=["0.05","0.1","1","5"], xlim=(-.16,3.16),
+               ylim=(-5,105),yticks=[0,25,50,75,100])
+        if j==0:
+            ax.set_ylabel("Positive singlets (%)",labelpad=4*SCALE)
+        ax.set_axisbelow(True)
+        ax.grid(axis="y",color="#d6e1e5",lw=.55*SCALE)
+        for i,(code,_,color,symbol) in reversed(list(enumerate(styles))):
+            a=[value.loc[(code,m,g)] for g in gates]
+            line,=ax.plot(range(4),a,marker=symbol,ms=6.3*SCALE,color=color,
+                          mec="white",mew=.6*SCALE,lw=(2.15 if i==0 else 1.45)*SCALE)
+            line.set_gid(f"flow-{code}-{m}")
+    label(752,1472,"Unstained events allowed above the gate (%)",12,"bold",align="center")
+
+
 if __name__ == "__main__":
     titration()
     consistency()
@@ -342,6 +390,7 @@ if __name__ == "__main__":
     signature()
     external_markers()
     comparable_coverage()
+    culture_gates()
     for a in page.fig.axes:
         a.spines[["right", "top"]].set_visible(False)
     style_bars(page.fig)

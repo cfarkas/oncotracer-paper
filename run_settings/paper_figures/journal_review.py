@@ -11,23 +11,24 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from pypdf import PdfReader
 
-from journal_assets import PAPER, GB, NAR
+from journal_assets import PAPER, GB, BIO, NAR
 
 REVIEW = PAPER / "dossiers/reports"
 BASE = "OncoTracer_journal_assessment"
-CHECK = """Internal review copy, 13 December 2026
+CHECK = """Internal review copy, 20 December 2026
 
 Choose one journal before submitting. No files have been sent to a journal.
 Do not upload this checklist or any working directory.
 
 Scientific checks
-• The 64 libraries include seven cross-platform pairs. Library totals do not equal donor counts.
+• The 64 libraries include seven cross-platform pairs. The 27 nanopore libraries represent 19 patient codes and seven control codes.
 • Keep the selection cohort and the final six donors separate. Only five blood types have positive examples in the final mixtures.
 • The exact-set test, cell-level macro F1 and quantitative error answer different questions. Table 1 reports the change in rank between selection and the final evaluation.
-• Retain the paired platform comparison alongside the 16-donor analysis. The latter uses nanopore data alone.
+• Retain the paired platform comparison alongside the analysis of nine patients and seven controls. The latter uses nanopore data alone.
 • The 630 replications concern motif center versus flank. No individual center passed the disease screen after correction over 6,032 tests.
 • Figure 1 and Figure 6 distinguish the primary 6.3.1 calls from the control-relative v7 analysis. Confirmatory copy-number data are unavailable for the two illustrated cases.
-• Replace or remove the reserved marrow histology and immunohistochemistry space in Figure 6F before submission. Check the documentation for tissue source, marker identity, antibody catalog numbers and imaging consent. Figure 6K shows intensities from one culture. Review antibody saturation and the within-field sensitivity analyses in Table 6. The images lack matched negative controls and do not establish double positivity or tissue cell counts.
+• Panels 6F and 6K each represent one culture. Check the imaging consent, antibody records and catalog numbers. Review saturation exclusions and thresholds in Supplementary Table 6. The high and low groups in 6F describe within-scan brightness. They cannot establish lineage, clinical positivity or the fraction of cells in the original tissue.
+• Figure 8 shows 16 study profiles and 36 public leukemia profiles. All significance labels refer to the public cohort. B-ALL flow cytometry (10) and AML aspirate (17) are different measurements. Check all 24 clinical tests, the 294 site–flank tests per cohort and the separate site-only families. Panel C repeats the eight shared factors from panel B. Study measurements are displayed alongside the public cohort. Scores are uncalibrated for malignant DNA percentage.
 • The 26 archival libraries were sequenced on Illumina. Our results do not estimate a nanopore failure rate for fixed tissue. Confirm prospective specimen handling with the clinicians and pathology service.
 
 Author decisions
@@ -51,11 +52,19 @@ https://academic.oup.com/nar/pages/author-guidelines
 https://academic.oup.com/nar/pages/criteria_scope
 """
     )
+    (BIO / "Author_review.txt").write_text(
+        CHECK
+        + """
+Bioinformatics
+The manuscript and PDF contain eight main figures. The separate Figures directory holds full PDF artwork. Supplementary_Figures.pdf contains seven figures and their legends. Supplementary_Tables.zip contains 12 numbered tables and source workbooks for Figures 7 and 8 and Supplementary Figure 7.
+Check article length, declarations, clinical metadata and access permissions. The Graphical_Abstract directory contains the separate artwork and legend. Only the internal review copy opens with the graphical abstract.
+"""
+    )
     (GB / "Author_review.txt").write_text(
         CHECK
         + """
 Genome Biology
-The manuscript contains editable tables, declarations and six legends. Upload the six PDFs in Figures separately in order. The combined reading copy in dossiers is for internal review only. Additional file 1 contains the six supplementary figures with their legends. Additional file 2 contains the 12 figure tables in one workbook, the matching CSVs and a guide to each panel. Figure 3 retains its vector text and uses a 300 dpi copy of the histology images. Full resolution is retained in the paper workspace.
+The manuscript contains editable tables, declarations and eight legends. Upload the eight PDFs in Figures separately in order. The combined reading copy in dossiers is for internal review only. Additional file 1 contains the seven supplementary figures with their legends. Additional file 2 contains the 12 numbered tables, their CSV files, a guide and separate workbooks for Figures 7 and 8 and Supplementary Figure 7. Figure 3 retains its vector text and uses a 300 dpi copy of the histology images. Full resolution is retained in the paper workspace.
 
 https://link.springer.com/journal/13059/submission-guidelines/research
 https://link.springer.com/journal/13059/submission-guidelines
@@ -137,7 +146,7 @@ def memo():
         "In an external leukemia series, 630 of 648 methylation contrasts between motif centers and flanks replicated. Shared sequence context and related motifs can contribute to this agreement. The disease screen had no discovery after 6,032 comparisons. The EBF2 association persisted after excluding reference intervals, although the two measurements still share a methylome."
     )
     paragraph(
-        "At 0.03×, training with public cases shifted local macro F1 from 78.7% to 73.5% for ALL and from 78.3% to 84.2% for AML against controls. Only three local AML donors were available. In seven paired specimens the combined nanopore and genomic Illumina results were 29.0% and 55.5%, respectively (P = 0.219). Keep both comparisons visible. They address different populations and prediction tasks."
+        "At 0.03×, training with public cases shifted local macro F1 from 78.7% to 73.5% for ALL and from 78.3% to 84.2% for AML against controls. Only three local patients had AML. In seven paired specimens the combined nanopore and genomic Illumina results were 29.0% and 55.5%, respectively (P = 0.219). Keep both comparisons visible. They address different populations and prediction tasks."
     )
     heading("Evidence needed for Genome Biology and Nucleic Acids Research")
     paragraph(

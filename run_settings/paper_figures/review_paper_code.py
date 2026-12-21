@@ -18,9 +18,14 @@ EXTERNAL={"env",".venv","venv","site-packages","dist-packages","raw_data","oncot
           "pod5_env","conda-meta","node_modules",".git","__pycache__","tools","cache","inputs","references",
           "work","vendor","third_party","pkgs",".nextflow","share","lib64","conda","software","dist","artifacts"}
 SKIP_PREFIX=("dorado-runtime","dorado_runtime","pytorch-","ont-fast5","patched_neuro","oncotracer-v","oncotracer_v","native-v","htslib-")
+ARCHIVED = {"archive", "history", "historial", "baseline", "cleanup_records", "retired",
+            "resource_usage", "v5_scheduler_20261119", "provenance", "presentation_snapshots",
+            "baseline_code", "classifiers", "autoencoder_nnls_runs", "caller_versions", "edition"}
 SCIENCE={
+ "Fig8":"Cell composition and leukemia subtype methylation at factor sites.",
+ "Supp7":"Methylation and chromatin domain comparisons.",
  "Fig7":"Same-read CpG blocks, transcription factor profiles and external coverage checks.",
- "papers":"Journal builds, figure rendering and frozen editorial snapshots.",
+ "papers":"Journal builds and figure rendering.",
  "Fig1":"Library-level copy number, depth, classifier eligibility and tissue identity.",
  "Fig2":"Direct tumor-only variant support, imputation and paired platform comparisons.",
  "Fig3":"Image features, clinical associations and variant evidence by lymphoma case.",
@@ -41,11 +46,16 @@ SCIENCE={
 
 def sources():
     for folder in SCIENCE:
-        for root,dirs,files in os.walk(PAPER/folder,followlinks=False):
+        base=PAPER/folder
+        if folder=="papers":
+            base=base/"scripts"
+        for root,dirs,files in os.walk(base,followlinks=False):
             dirs[:]=sorted(d for d in dirs if d not in EXTERNAL and not d.startswith(SKIP_PREFIX))
             for name in sorted(files):
                 p=Path(root)/name
                 if not p.is_symlink() and p.suffix in LANG:yield p
+    for p in (PAPER/"papers").glob("*.sh"):
+        if not p.is_symlink():yield p
     for p in PAPER.iterdir():
         if p.is_file() and not p.is_symlink() and p.suffix in LANG:yield p
 
@@ -56,7 +66,7 @@ def main():
         rel=p.relative_to(PAPER);language=LANG[p.suffix]
         blob=p.read_bytes();s=blob.decode("utf8",errors="replace")
         scope=rel.parts[0]
-        role=("archived evidence" if any(x in {"archive","history","historial","baseline","cleanup_records","retired","resource_usage","v5_scheduler_20261119"} for x in rel.parts)
+        role=("archived evidence" if ARCHIVED.intersection(rel.parts)
               else "test or validation" if "test" in p.stem or "validat" in p.stem or "tests" in rel.parts
               else "entry point" if scope=="analyses" and p.name=="run.sh"
               else "paper program" if scope=="analyses" and "scripts" in rel.parts

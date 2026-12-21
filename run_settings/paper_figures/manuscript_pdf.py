@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+import publication_figures as platesrc
 import re
 import subprocess
 import tempfile
@@ -38,20 +39,18 @@ def main():
                 if not embedded:
                     continue
                 caption = page.get_text()
-                header = re.search(r"Figure\s+([1-6])\.", caption)
+                header = re.search(r"Figure\s+([1-8])\.", caption)
                 if len(embedded) != 1 or not header:
                     raise ValueError(f"Page {number} must contain one full figure and its legend, found {len(embedded)} images and caption {caption[:75]!r}")
                 idx = int(header[1])
-                base = PAPER / f"Fig{idx}"
-                stem = f"Figure_{idx}"
-                complete_legend = (base / (stem + "_legend.txt")).read_text()
+                complete_legend = platesrc.caption(idx).read_text()
                 if normalized(complete_legend) not in normalized(caption):
                     raise ValueError(f"Legend {idx} is incomplete or falls on a separate page")
                 item = embedded[0]
                 rect = pdf.Rect(item["bbox"])
                 if not page.rect.contains(rect) or idx in figures:
                     raise ValueError("Unexpected artwork position or duplicated figure")
-                original = base / (stem + ".pdf")
+                original = platesrc.artwork(idx)
                 with pdf.open(original) as art:
                     if len(art) != 1 or abs((rect.width / rect.height) / (art[0].rect.width / art[0].rect.height) - 1) > .003:
                         raise ValueError(f"Figure {idx} was cropped or distorted")
@@ -59,13 +58,13 @@ def main():
                     page.show_pdf_page(rect, art, 0, overlay=True)
                 figures[idx] = {"page": number, "width_cm": round(rect.width / 72 * 2.54, 2),
                                 "height_cm": round(rect.height / 72 * 2.54, 2), "source_pdf_sha256": checksum(original)}
-            if list(figures) != list(range(1, 7)):
-                raise ValueError("Expected the six main figures in publication order")
+            if list(figures) != list(platesrc.MAIN):
+                raise ValueError("Expected the eight main figures in publication order")
             doc.save(result, garbage=4, deflate=True)
         with pdf.open(result) as final:
             for idx, receipt in figures.items():
                 target = final[receipt["page"] - 1]
-                with pdf.open(PAPER / f"Fig{idx}/Figure_{idx}.pdf") as original:
+                with pdf.open(platesrc.artwork(idx)) as original:
                     words = {w[4] for w in original[0].get_text("words")}
                 retained = {w[4] for w in target.get_text("words")}
                 if not words or len(words & retained) / len(words) < .97:
@@ -99,7 +98,7 @@ def main():
                  "source_report_sha256": checksum(PAPER / "dossiers/reports/informe_ID_v09.pdf"),
                  "submission_status": "For the authors to review: LocalLocal2a9e7f04d339fba9 consent, final authorship, contribution statements and conflicts."}
         (PAPER / "run_settings/paper_code_review/manuscript.json").write_text(json.dumps(audit, indent=2) + "\n")
-        print(f"{pages} pages. Verified the six complete vector figures with their corresponding legends.")
+        print(f"{pages} pages. Verified the eight complete vector figures with their corresponding legends.")
 
 
 if __name__ == "__main__":

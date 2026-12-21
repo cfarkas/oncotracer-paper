@@ -5,13 +5,14 @@ import fcntl
 import hashlib
 import json
 from pathlib import Path
+import publication_figures as platesrc
 import tempfile
 import zipfile
 from zoneinfo import ZoneInfo
 
 PAPER = Path(__file__).resolve().parents[2]
 OUT = PAPER / "dossiers"
-FIGURES = tuple([f"Fig{i}" for i in range(1, 7)] + [f"Supp{i}" for i in range(1, 7)])
+FIGURES = tuple([f"Fig{i}" for i in platesrc.MAIN] + [f"Supp{i}" for i in range(1, 8)])
 STATE = PAPER / "run_settings/ont_nov2026_pool/state"
 RELEASE = PAPER / "run_settings/v6_3_1_release"
 TZ = ZoneInfo("America/Santiago")
@@ -80,7 +81,7 @@ def collect():
             raise ValueError("Changed export: "+member)
         items[member] = (source,measured)
     for folder in FIGURES:
-        base = PAPER/folder
+        base = platesrc.folder(folder)
         binding = base/"provenance/subpanels.json"
         data = read(binding)
         bindings[folder]=digest(binding)
@@ -90,6 +91,8 @@ def collect():
             raise ValueError("Unexpected manuscript figure: "+folder)
         add(base/data["source"],folder+"/"+data["source"],data["source_sha256"])
         add(base/data["legend"],folder+"/"+data["legend"],data["legend_sha256"])
+        if folder == "Fig7":
+            add(base/"Figure_7_detailed_legend.txt", "Fig7/Figure_7_detailed_legend.txt")
         if folder=="Supp1":
             atlas = read(base/"strong_fusions/figure_manifest.json")
             if atlas["atlas_pages"]!=data["pages"]:
@@ -149,7 +152,7 @@ def build(kind,date,revision=1):
             staging = Path(tmp)/archive.name
             index = [("OncoTracer paper figures | "+("Interim snapshot" if kind=="interim" else "Current figures" if kind=="current" else "Final dossier")),
                      now.strftime("%d %B %Y, %H:%M %Z (Santiago)"), "",
-                     "Graphical abstract, Figures 1–6 and Supplementary Figures 1–6",
+                     "Graphical abstract, Figures 1–8 and Supplementary Figures 1–7",
                      "Each folder contains the complete figure, its manuscript legend and standalone PDF and PNG files for each labeled panel.",
                      "Supplementary Figure 1 also includes the individual rearrangements at larger scale.", ""]
             if kind=="interim" and not (STATE/"paper_complete.json").is_file():
@@ -166,7 +169,7 @@ def build(kind,date,revision=1):
                     with z.open(member) as stream:
                         if hashlib.file_digest(stream,"sha256").hexdigest()!=sha:
                             raise ValueError("A figure changed while staging: "+member)
-            if any(digest(PAPER/f/"provenance/subpanels.json")!=h for f,h in bindings.items()):
+            if any(digest(platesrc.folder(f)/"provenance/subpanels.json")!=h for f,h in bindings.items()):
                 raise ValueError("Manuscript panel exports changed during snapshot")
             meta = dict(kind=kind,index_figures=len(counts),created=now.isoformat(),path=str(archive),bytes=staging.stat().st_size,
                         md5=digest(staging,"md5"),sha256=digest(staging),figures=len(counts),

@@ -675,7 +675,7 @@ def render():
    a.text(.30,1.16,r['genes'].replace(';',' / '),transform=a.transAxes,ha='left',va='bottom',fontsize=11.2,weight='bold',style='italic');a.spines[['top','left','right']].set_visible(False)
  else:
   a=panel(.54,.38);a.axis('off');a.text(0,.5,'Qualifying read-supported examples: 0',ha='left',va='center',fontsize=11)
- style_bars(fig)
+ style_bars(fig, outline_scale=.5)
  fig.canvas.draw();renderer=fig.canvas.get_renderer();px,py=fig.canvas.get_width_height();clipped=[];nonblack=[];collisions=[]
  for text in fig.findobj(match=Text):
   if not text.get_visible() or not text.get_text().strip():continue

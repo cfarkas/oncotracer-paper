@@ -7,7 +7,7 @@ LOCI = {"LOC101930370": "GALNT7-DT", "LOC730100": "NRXN1-DT"}
 FACTOR_NAMES = {"Ebf2": "EBF2", "Hnf1A": "HNF1A", "Lef1": "LEF1"}
 # Applied only to gene/locus mentions in the current manuscript. Transcription
 # factors in the context of binding, classifier labels and protein stains stay roman.
-GENES = set("DNMT1 DNMT3B AIF1 ARL15 HNF1B HOXB9 HOXC13 HOXB5 HOXB6 MBP ZBTB5 NADK KCNN3 CRLF3 DPP6 SPHKAP RGS7BP PDGFRA GALNT7-DT NRXN1-DT".split())
+GENES = set("EBF1 HOXA9 HOXA10 DNMT1 DNMT3B AIF1 ARL15 HNF1B HOXB9 HOXC13 HOXB5 HOXB6 MBP ZBTB5 NADK KCNN3 CRLF3 DPP6 SPHKAP RGS7BP TAOK3 UEVLD PDGFRA GALNT7-DT NRXN1-DT".split())
 GENE = re.compile(r"(?<![\w-])(?:"+"|".join(sorted(GENES))+r")(?![\w-])")
 
 
