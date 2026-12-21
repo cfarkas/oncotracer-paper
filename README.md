@@ -28,7 +28,7 @@ Open `demo/results/`.
 
 ## Run your samples
 
-Use the [Nanopore cohort guide](https://cfarkas.github.io/oncotracer/cohort/) to [prepare a sample table](https://cfarkas.github.io/oncotracer/cohort/#prepare-the-sample-table). Each row points to one library with methylation calls. After the quick start, run these commands from `oncotracer-paper`.
+Use the [Nanopore cell types guide](https://cfarkas.github.io/oncotracer/cohort/) to [prepare a sample table](https://cfarkas.github.io/oncotracer/cohort/#prepare-the-sample-table). Each row points to one library with [a modified BAM](https://cfarkas.github.io/oncotracer/cohort/#make-a-modified-bam) or [CpG counts](https://cfarkas.github.io/oncotracer/cohort/#make-cpg-counts). After the quick start, run these commands from `oncotracer-paper`.
 
 ```bash
 source .example-env/bin/activate
