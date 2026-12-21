@@ -11,7 +11,7 @@ from docx.enum.section import WD_SECTION, WD_ORIENT
 from docx.shared import Cm, Pt
 
 from format_journals import Article, AUDIT, HERE, PY_PDF, PAPER, copy, embed_fonts, legend
-from journal_assets import GB, GR
+from journal_assets import GB, GR, file_digest
 from journal_references import SOURCES
 from journal_review import CHECK
 
@@ -204,7 +204,9 @@ class GenomeResearch(Article):
             "The table archive includes an index, Supplemental Tables 1–12 and source data for Figures 7 and 8 and Supplemental Figure 7."
         )
         # Reuse the detailed paragraphs after editorial corrections and preserve all numeric measurements.
-        src = Document(GB / "OncoTracer_Genome_Biology.docx")
+        source = GB / "OncoTracer_Genome_Biology.docx"
+        self.source_sha256 = file_digest(source).hex()
+        src = Document(source)
         keys = json.loads((AUDIT / "OncoTracer_Genome_Biology_structure.json").read_text())["references"]
         blocks = {}
         current = ""
@@ -267,6 +269,8 @@ class GenomeResearch(Article):
             captions=self.figures,
             alt={},
         )
+        if self.supplemental:
+            meta["source_sha256"] = self.source_sha256
         (AUDIT / (self.output.stem + "_structure.json")).write_text(
             json.dumps(meta, indent=2, ensure_ascii=False)
         )

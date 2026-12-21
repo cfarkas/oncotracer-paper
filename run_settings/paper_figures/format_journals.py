@@ -325,12 +325,13 @@ class Article:
         def link(version):
             return "(" + SOURCES[version]["url"] + ")" if self.nar else self.ref.cite(version)
 
-        return (
+        versions = (
             f"Primary analyses used OncoTracer v6.3.1 {link('6.3.1')}. The separate comparison of "
             f"regional read depth against controls used OncoTracer v7.0.0 {link('7.0.0')}. "
             "The secondary analysis preserved the original event counts. "
-            + copy.COHORT_REFERENCE.replace(copy.COHORT_LINK, link("cohort-v1"))
         )
+        cohort = copy.COHORT_REFERENCE.replace(copy.COHORT_LINK, link("cohort-v1"))
+        return versions + cohort.replace("at " + copy.PAPER_URL, link("paper-scripts"))
 
     def body(self, idx):
         title = (
@@ -576,7 +577,7 @@ class Article:
             5: (28.4, 45.1),
             6: (28.4, 45.1),
             7: (28.4, 45.1),
-            8: (31.9, 51.0),
+            8: (31.9, 50.2),
         }
         w, h = size[number]
         sec.orientation = WD_ORIENT.LANDSCAPE if w > h else WD_ORIENT.PORTRAIT
@@ -588,6 +589,9 @@ class Article:
         box = PdfReader(path).pages[0].mediabox
         reserve = {1: 5.0, 2: 4.5, 3: 5.2, 4: 6.3, 5: 7.6, 6: 8.2, 7: 5.9, 8: 7.0}[number]
         width = min(w - 2.35, (h - 2.2 - reserve) * float(box.width / box.height))
+        if number == 8:
+            # Preserve the print width of B–H when the schematic is shorter.
+            width = min(width, 27.36905)
         png = subprocess.check_output(
             ["pdftocairo", "-singlefile", "-png", "-scale-to-x", "3600", "-scale-to-y", "-1", path, "-"]
         )

@@ -83,6 +83,12 @@ To repeat the measurements, follow the steps for the figure you need. Several fi
 
 Figure 1 reuses verified runs. See [the pipeline guide](https://cfarkas.github.io/oncotracer/) for sequencing analysis. Figure 7 in the paper uses the complete public series. To repeat the combined Figure 4 and 8 analysis with OncoTracer 8, use `bash run_settings/v8_release/reproduce_cohort.sh` in an environment with [OncoTracer installed](https://cfarkas.github.io/oncotracer/cohort/).
 
+### Where the binding regions come from
+
+Figures 7 and 8 use experimental ChIP-seq peaks from Cistrome DB distributed with [SCRIPro](https://doi.org/10.1093/bioinformatics/btae466). [The reference builder](../Fig7/scripts/atlas.py) excludes predicted motif tracks and keeps 1 kb windows supported by at least two tracks for the same factor. It removes windows used for cell fraction estimation.
+
+[OncoTracer reference v1](https://doi.org/10.5281/zenodo.25469261) stores the resulting window assignments and flanks for 157 factors in the blood analysis. It contains neither the original tracks nor SCRIPro software. You can run the cohort analysis without installing SCRIPro. Rebuilding the reference from the original experiments requires the SCRIPro human reference.
+
 ## Supplementary figures
 
 | Figure | Run from the study folder |

@@ -59,6 +59,13 @@
     "volume": "44",
     "year": 2016
   },
+  "paper-scripts": {
+    "journal": "GitHub",
+    "title": "OncoTracer study analysis scripts",
+    "type": "software",
+    "url": "https://github.com/cfarkas/oncotracer-paper",
+    "year": 2026
+  },
   "cohort-v1": {
     "journal": "Zenodo",
     "authors": [

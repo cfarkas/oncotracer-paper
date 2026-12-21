@@ -30,13 +30,15 @@ SLATE = "#627386"
 
 # Coordinates in design units. The print scale also controls type and stroke widths.
 BASE_WIDTH = 1200
-WIDTH, HEIGHT = 1320, 2016
+WIDTH = 1320
 POINTS_PER_UNIT = 1.5
-HEATMAP_TOP = 280
+# Keep the original 361.8 pt schematic. The panels below it have fixed heights.
+HEATMAP_TOP = 361.8 / POINTS_PER_UNIT
 VIOLIN_TOP = HEATMAP_TOP + 646
 LOWER_TOP = VIOLIN_TOP + 320
 MARKER_TOP = LOWER_TOP + 246
-METRICS_TOP = HEIGHT - 168
+METRICS_TOP = MARKER_TOP + 356
+HEIGHT = METRICS_TOP + 168
 TILES = dict(
     A=(0, 0, WIDTH, HEATMAP_TOP),
     B=(0, HEATMAP_TOP, WIDTH, VIOLIN_TOP),
@@ -172,7 +174,11 @@ def schematic(f):
 
     # Center the four drawings as a unit to preserve the geometry of the cells.
     offset = (f.W - BASE_WIDTH) / 2
-    ax = f.canvas(offset, 0, BASE_WIDTH, 268)
+    # Lift the drawings into the gap below the titles, keeping the cells round.
+    rise = 8
+    ax = f.canvas(offset, 0, BASE_WIDTH, HEATMAP_TOP)
+    ax.set_ylim(HEATMAP_TOP + rise, rise)
+    heading, detail, source = 184, 204, 224
     for x, title in [
         (128, "Blood and bone marrow"),
         (424, "Cell composition"),
@@ -251,9 +257,9 @@ def schematic(f):
         ax.add_patch(
             Circle((x[j], y[j]), 3.7, fc=PLUM if j != 34 else "white", ec=PLUM, lw=1)
         )
-    f.txt(offset + 137, 192, "Native nanopore reads", 14.1, True)
-    f.txt(offset + 137, 215, "5mC + 5hmC at CpGs", 13.1)
-    f.txt(offset + 137, 237, "52 profiles in two cohorts", 12.6)
+    f.txt(offset + 137, heading, "Native nanopore reads", 14.1, True)
+    f.txt(offset + 137, detail, "5mC + 5hmC at CpGs", 13.1)
+    f.txt(offset + 137, source, "52 profiles in two cohorts", 12.6)
     arrow(ax, (256, 109), (293, 109))
     # Reference panel and per-sample fractions.
     for k, (y, c) in enumerate(
@@ -283,15 +289,15 @@ def schematic(f):
     ):
         ax.add_patch(Rectangle((488, y), 47, height, fc=c, ec="white", lw=1.3))
         y += height
-    f.txt(offset + 416, 192, "17 reference cell states", 14.1, True)
-    f.txt(offset + 416, 215, "EB50 estimates their DNA fractions", 12.7)
-    f.txt(offset + 416, 237, "from 9,496 marker regions", 12.7)
+    f.txt(offset + 416, heading, "17 reference cell states", 14.1, True)
+    f.txt(offset + 416, detail, "EB50 estimates their DNA fractions", 12.7)
+    f.txt(offset + 416, source, "from 9,496 marker regions", 12.7)
     arrow(ax, (553, 109), (587, 109))
     # Matched 1 kb bins, separated by 5 kb. Profiles are illustrative.
     centers = [633, 741, 849]
     for i, x in enumerate(centers):
         c = [SLATE, TEAL, SLATE][i]
-        f.txt(offset + x, 58, ["Flank", "Site", "Flank"][i], 13.5, True, c)
+        f.txt(offset + x, 58 - rise, ["Flank", "Site", "Flank"][i], 13.5, True, c)
         ax.add_patch(
             Rectangle((x - 32, 76), 64, 94, ec="none", fc=blend(c, "white", 0.88))
         )
@@ -310,9 +316,9 @@ def schematic(f):
                         lw=1.1,
                     )
                 )
-    f.txt(offset + 741, 192, "Site minus flanking DNA", 14.1, True)
-    f.txt(offset + 741, 215, "Measured in reads", 12.9, True, PLUM)
-    f.txt(offset + 741, 237, "Expected from cell mixture", 12.9, True, TEAL)
+    f.txt(offset + 741, heading, "Site minus flanking DNA", 14.1, True)
+    f.txt(offset + 741, detail, "Measured in reads", 12.9, True, PLUM)
+    f.txt(offset + 741, source, "Expected from cell mixture", 12.9, True, TEAL)
     arrow(ax, (892, 109), (919, 109))
     # The three spans share an origin and a scale, and are the actual EBF1 contrast.
     measured = test("B", "EBF1 Observed").estimate
@@ -322,19 +328,19 @@ def schematic(f):
         (106, "Expected", measured - residual, TEAL),
         (149, "Residual", residual, INK),
     ]:
-        f.label(offset + 935, y, title, 12.8, "bold", c)
+        f.label(offset + 935, y - rise, title, 12.8, "bold", c)
         ax.add_patch(Rectangle((1140 + value * 28, y - 7), -value * 28, 14, fc=c))
-        f.label(offset + 1187, y, signed(value), 12.4, "bold", c, "right")
+        f.label(offset + 1187, y - rise, signed(value), 12.4, "bold", c, "right")
     ax.plot([1140, 1140], [44, 166], color=INK, lw=0.9)
-    f.txt(offset + 1056, 192, "Residual = measured − expected", 14.1, True)
+    f.txt(offset + 1056, heading, "Residual = measured − expected", 14.1, True)
     f.txt(
         offset + 1056,
-        215,
+        detail,
         f"{signed(measured)} − ({signed(measured - residual)}) = {signed(residual)}",
         13.8,
         True,
     )
-    f.txt(offset + 1056, 237, "GSE280090  ·  percentage points", 12.7)
+    f.txt(offset + 1056, source, "GSE280090  ·  percentage points", 12.7)
 
 
 def ramp(f, x, y, width, cmap, values, labels):

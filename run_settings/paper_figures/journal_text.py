@@ -43,7 +43,7 @@ GB_ABSTRACT = {
         "87.0% recall at a 5% threshold. Five of 17 reference types had positive examples. "
         "Methylation differed between motif centers and flanking DNA for 648 of 754 profiles in blood "
         "and marrow. Of these, 630 replicated in 38 independent leukemias. No individual motif center "
-        "passed correction across 6,032 disease comparisons. Adjacent CpGs changed state less often at reference binding sites than in flanks for 123 of 149 factors. A methylation score correlated with blast percentage by flow cytometry in B-cell acute lymphoblastic leukemia (n = 10, ρ = 0.84, q = 0.012). Variation among reference samples precluded estimation of tumor purity."
+        "passed correction across 6,032 disease comparisons. Adjacent CpGs changed state less often at reference binding sites than in flanks for 123 of 149 factors. A methylation score correlated with blast percentage by flow cytometry in B-cell acute lymphoblastic leukemia (n = 10, ρ = 0.84, q = 0.012). Each sample’s estimated cell mixture predicted regional methylation more accurately than reassigned mixtures in 15 of 16 study profiles and 29 of 36 public profiles."
     ),
     "Conclusions": (
         "Retaining native methylation calls extends shallow cancer genome profiling to cellular composition "
@@ -56,11 +56,12 @@ KEYWORDS = (
     "cell-type deconvolution, transcription factor motifs, leukemia, central nervous system tumors"
 )
 CONCLUSIONS = (
-    "A low-pass nanopore library can support copy-number profiling, cell fraction estimation and "
-    "analysis of methylation around regulatory motifs. The strongest external evidence concerned "
-    "motif methylation. Public training cases changed performance in opposite directions for the two leukemias. "
-    "A prospective hospital-based study should establish whether this information changes the "
-    "choice and yield of follow-up tests while preserving tissue for routine pathology."
+    "Low-pass nanopore sequencing can place broad copy-number changes in the context of the "
+    "cells contributing DNA to a tumor specimen. The same reads preserve the spacing of modified "
+    "CpGs and allow comparison of methylation at regulatory sequences with that expected from "
+    "the cell mixture. Retaining these calls makes it possible to revisit a shallow genome as "
+    "cell references improve. A prospective test of clinical value is whether this information "
+    "helps select confirmatory assays while conserving diagnostic tissue."
 )
 ETHICS = (
     "The study records cite approval 26-03-16 from the Comité Ético Científico del Servicio de Salud "
@@ -201,6 +202,7 @@ ALT = {
     ),
 }
 
+PAPER_URL = "https://github.com/cfarkas/oncotracer-paper"
 COHORT_LINK = "(https://doi.org/10.5281/zenodo.25469261)"
 COHORT_REFERENCE = (
     "We repeated the cell fraction estimates and binding-region comparisons with the cohort command "
@@ -209,6 +211,8 @@ COHORT_REFERENCE = (
     "Across 27 study libraries and 36 public profiles, the largest absolute change in an estimated "
     "blood fraction was below 0.005 percentage points. All 882 measured and residual contrasts "
     "retained their significance status at a false discovery rate of 5%. "
-    "The study scripts are held in the private cfarkas/oncotracer-paper repository. "
-    "They include an example that reproduces the 294 public comparisons using GSE280090."
+    "The reference stores the genomic windows assigned to each factor and its flanks. "
+    "It contains neither the individual ChIP-seq tracks nor the SCRIPro software. "
+    f"The study scripts at {PAPER_URL} include an example "
+    "that reproduces the 294 public comparisons using GSE280090."
 )

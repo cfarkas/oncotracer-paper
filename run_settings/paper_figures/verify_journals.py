@@ -124,6 +124,10 @@ def proof(folder, stem):
             "Supplemental references",
         ]
         assert pics == 0 and not tables
+        # The supplemental text reuses the Genome Biology methods and results.
+        assert data.get("source_sha256") == checksum(GB / (GB_NAME + ".docx")), (
+            "Regenerate the Genome Research supplement after rebuilding Genome Biology."
+        )
         assert {"GSE280090", "GSE184269", "GSE339321", "GSE35069", "GSE303678", "GSE326618"} <= set(data["datasets"])
     cursor = 0
     for heading in headings:
