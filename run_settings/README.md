@@ -12,9 +12,24 @@ Run `bash example.sh --public` from the repository folder. This downloads about 
 
 The paper compared 147 factors measured in both cohorts. The [input list](../analyses/external_methylomes/figure8_inputs.json) keeps these same factors. The command tests measured and residual methylation for each one, with 294 tests in total. A factor appears in the heatmap if either test passed a 5% false discovery rate. These comparisons describe groups. They cannot diagnose an individual patient.
 
+## Read Figure 8
+
+Subtract modification in nearby DNA from modification at the factor sites. Do this once using the reads (**measured**) and again using the fitted mixture of normal cell types (**expected**). The difference between those two answers is the **residual**.
+
+| Panel | How to read it |
+| --- | --- |
+| A | The EBF1 example uses the same covered regions for both calculations. |
+| B | The top strips mark diagnosis and study. A pale square is near the mean for that factor in that study. |
+| C | The values here are uncentered. Zero means the reads agree with the prediction. |
+| D | The heatmaps show each reference state's contribution to the prediction. The dots compare its DNA fraction with the measured difference. This panel uses only the study participants. |
+
+Each state contributes its estimated DNA fraction times its reference difference. Those contributions sum to the expected value. The residual stays at sample level. A large contribution can simply reflect a common cell type. [Change the mixture in the interactive guide](https://cfarkas.github.io/oncotracer/cohort/#measured-expected-and-residual).
+
 ## Use the study data
 
 Run the commands below from the prepared study folder. This folder includes the approved sequencing files, clinical tables, images, reference data and analysis environments. The study team keeps these files separately.
+
+With the Figure 8 counts and reference files prepared, run `Fig4/env/bin/python Fig8/composition/cell_states.py` to compute panel D. The [checks](../Fig8/composition/check.py) verify the contributions and all 136 primary tests.
 
 To redraw one figure, use its folder name. Omit the name to redraw all figures.
 

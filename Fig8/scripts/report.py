@@ -19,7 +19,22 @@ def main():
     pd.testing.assert_frame_equal(
         pd.read_table(DEST / "panel_tests.tsv"), tests.reset_index(drop=True)
     )
+    example = tests.query("panel == 'B'").set_index("endpoint").estimate
+    measured, residual = example[["EBF1 Observed", "EBF1 Residual"]]
+    worked = pd.DataFrame(
+        [
+            ("Measured", "Reads at factor sites minus nearby DNA", measured),
+            ("Expected", "Prediction using EB50 and normal references", measured - residual),
+            ("Residual", "Measured minus expected", residual),
+        ],
+        columns=["Quantity", "How it is calculated", "B-ALL minus AML (pp)"],
+    )
     sheets = [
+        (
+            "A Worked example",
+            "EBF1 in GSE280090. Subtract the predicted group difference from the measured group difference. Negative residuals indicate a lower measurement than predicted. All differences use the same specimen weights.",
+            worked,
+        ),
         (
             "B-C Figure tests",
             "One row per annotation. Panel C repeats eight residual contrasts from B. The correction includes both endpoints for all 147 eligible factors.",
@@ -27,7 +42,7 @@ def main():
         ),
         (
             "B-C Display order",
-            "Both cohorts in plotting order. Centering subtracts each factor mean within cohort. C uses uncentered values and omits controls. Units are percentage points.",
+            "B columns run from AML to ALL to controls, then by rising EB50 precursor share within each group. Colors subtract the study mean for each factor. C uses uncentered residuals. Differences are percentage points (pp).",
             values,
         ),
         *score_sheets(),

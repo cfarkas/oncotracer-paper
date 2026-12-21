@@ -180,11 +180,11 @@ ALT = {
         "from nine patients with leukemia and seven controls. None of the individual disease contrasts at motif centers passes the full correction."
     ),
     8: (
-        "Two methylation scores for LocalStudy6f449086d666035d illustrate the normal and leukemia reference scales. Independent AML blasts score higher than normal progenitors. "
-        "Public B-ALL scores correlate with flow cytometry blast percentages, and AML scores with aspirate blast percentages. "
-        "Using the sample’s own cell fractions instead of shuffled fractions and retaining precursor states reduce prediction error. "
-        "Paired heatmaps and violins show eight factors with subtype differences before and after accounting for composition. "
-        "At EBF1 the residual site-minus-flank difference is −1.73 percentage points. The site-only residual is inconclusive."
+        "EB50 predicts the difference in CpG modification between reference factor sites and nearby DNA. "
+        "The EBF1 B-ALL minus AML difference is −3.78 percentage points. The mixture predicts −2.05, leaving a residual of −1.73. "
+        "Both heatmaps order participants by AML, ALL and control status, with tracks for diagnosis and source. "
+        "Violins compare eight factors. In the local study, the largest predicted term follows the most abundant reference state. "
+        "No association with measured differences passed correction across 136 tests."
     ),
     7: (
         "Five-CpG patterns on single reads illustrate two of six candidate regions. A scatterplot compares "

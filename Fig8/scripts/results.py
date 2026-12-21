@@ -32,9 +32,15 @@ def contrast_data():
     data = data[data.factor.isin(order)].copy()
     data["row"] = data.factor.map({s: i + 1 for i, s in enumerate(order)})
     data["violin"] = data.factor.map({s: i + 1 for i, s in enumerate(shared)})
-    data["group"] = data.diagnosis.map({"Control": 0, "ALL": 1, "AML": 2})
-    data = data.sort_values(["row", "study", "group", "tissue", "unit"])
-    data["column"] = data.groupby(["study", "factor"]).cumcount() + 1
+    # Diagnosis sets the column blocks. Within each block, mix the cohorts by
+    # estimated precursor DNA share. The public contrasts retain their original sign.
+    data["group"] = data.diagnosis.map({"AML": 0, "ALL": 1, "Control": 2})
+    precursor = read("coverage").set_index("unit").precursor_pct
+    data["precursor_pct"] = data.unit.map(precursor)
+    assert data.precursor_pct.notna().all()
+    data = data.sort_values(["row", "group", "precursor_pct", "unit"])
+    data["column"] = data.groupby("factor").cumcount() + 1
+    assert data.groupby("unit").column.nunique().eq(1).all()
     assert data.groupby("factor").unit.nunique().eq(52).all()
     assert not data.duplicated(["factor", "unit"]).any()
     for value in ["observed", "residual"]:

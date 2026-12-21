@@ -5,6 +5,18 @@ import pandas as pd
 
 BASE = Path(__file__).resolve().parent / "results"
 NOTES = {
+    "state_means": (
+        "D Predicted contributions",
+        "This Study. Group means of each EB50 share and its signed term in the prediction. Rank 1 is the largest absolute mean. People leading counts participants whose largest term came from that state.",
+    ),
+    "state_associations": (
+        "D Measured associations",
+        "This Study. Rank correlation of the cell fraction with the measured site–flank difference within diagnosis and material. Exact two-sided tests. Benjamini–Hochberg over 136 pairs per analysis. Singletons carry no information.",
+    ),
+    "state_contributions": (
+        "D Individual predictions",
+        "This Study. Each state contributes its EB50 fraction × reference site–flank difference. Sum contribution_pp over 17 states to recover the expected difference for each profile and factor. A residual cannot be partitioned by state.",
+    ),
     "design": (
         "Design",
         "Autosomal 1 kb bins. Both estimators use the same markers. Site and flank unions can overlap between factors.",
@@ -59,7 +71,7 @@ NOTES = {
     ),
     "factor_values": (
         "B-C Modification",
-        "Values in pp. Observed = site minus flank. Expected uses the matching covered bins. Residual = observed minus expected. Control profiles do not enter subtype tests.",
+        "Site and flank columns are percentages. Observed = measured site minus flank. Expected = difference predicted by the mixture on the same covered bins. Residual = observed minus expected. All differences are in pp.",
     ),
     "contrasts": (
         "B-C Subtype tests",
@@ -97,5 +109,5 @@ def frames():
             h = df.query("scenario=='Binding regions' and factor=='EBF1'").pivot(
                 index="study", columns="contrast", values="estimate"
             )
-            h["predicted"] = h.Observed - h.Residual
-            yield "EBF1 components", "Within specimen types, B-ALL versus AML for GSE280090. Signed differences are in percentage points. Expected contrast equals measured minus residual.", h.reset_index()
+            h["Expected"] = h.Observed - h.Residual
+            yield "EBF1 components", "ALL minus AML within specimen types (B-ALL in GSE280090). Percentage points. Subtract the prediction from the measured difference to obtain the residual.", h[["Observed", "Expected", "Residual"]].reset_index()

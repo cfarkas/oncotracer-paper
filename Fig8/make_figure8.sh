@@ -8,7 +8,7 @@ mkdir -p Fig8/{work,subpanels,provenance}
 python_bin=Fig4/env/bin/python
 pdf_python=${FIGURE_PDF_PYTHON:-LocalDisk66e19dbc80814b23/anaconda3/envs/lazyslide311/bin/python}
 if [[ $# == 1 && "$1" == --analyze ]]; then
-    for step in prepare predict contrasts followup audit; do
+    for step in prepare predict contrasts followup audit cell_states; do
         "$python_bin" "Fig8/composition/$step.py"
     done
     for step in references marrow score challenge factors display comparisons; do

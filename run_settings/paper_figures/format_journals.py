@@ -586,7 +586,7 @@ class Article:
         sec.footer_distance = Cm(0.47)
         path = self.output.parent / f"Figures/Figure_{number}.pdf"
         box = PdfReader(path).pages[0].mediabox
-        reserve = {1: 5.0, 2: 4.5, 3: 5.2, 4: 6.3, 5: 7.6, 6: 8.2, 7: 5.9, 8: 6.15}[number]
+        reserve = {1: 5.0, 2: 4.5, 3: 5.2, 4: 6.3, 5: 7.6, 6: 8.2, 7: 5.9, 8: 7.0}[number]
         width = min(w - 2.35, (h - 2.2 - reserve) * float(box.width / box.height))
         png = subprocess.check_output(
             ["pdftocairo", "-singlefile", "-png", "-scale-to-x", "3600", "-scale-to-y", "-1", path, "-"]

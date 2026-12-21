@@ -25,7 +25,7 @@ LAYOUT = {
     "Fig5": "Motif coverage|Motif variants|Chromosome profiles|Site versus flank replication|Motif centers between groups|Read examples|Motifs by tissue|Leukemia subtype contrast|Paired motif comparison|Clinical and cell associations",
     "Fig6": "Marrow case|Spanning reads|Promoter methylation|Linked genes|Culture flow cytometry|Marrow immunostaining|CNS case|Spanning reads|Promoter methylation|Linked genes|CNS immunostaining",
     "Fig7": "Training design|TAOK3 reads|UEVLD reads|Six candidate blocks|Within-read patterns|Site and flank distributions|Switches across factors|Blood cell map|Single-cell groups|Reference contrasts|Mixed reads",
-    "Fig8": "Cell mixture and reference binding sites|Measured and residual contrasts|Eight shared factors",
+    "Fig8": "Cell mixture and reference binding sites|Measured and residual contrasts|Eight shared factors|EB50 contributions and measured associations",
     "Supp1": "|".join(["Candidate breakpoint and translations"] * 14),
     "Supp2": "Template depth|ClinVar observations|Variant evidence|Read counts",
     "Supp3": "Model design|Training curves|Blood benchmarks|Brain benchmarks",
@@ -126,6 +126,14 @@ def panels():
             if name == "Fig8" and letter == "A":
                 status = "Schematic"
                 detail = "Illustrates EBF1 contrasts from the same public profiles as panel B."
+            elif key == "Fig8D":
+                with (dest / "composition/results/state_associations.tsv").open() as handle:
+                    primary = [r for r in csv.DictReader(handle, delimiter="\t") if r["analysis"] == "Primary"]
+                assert len(primary) == 136
+                low = min(float(t["q"]) for t in primary)
+                assert f"{low:.3f}" in text and low >= 0.05 and "*" not in text
+                status = "Adjusted"
+                detail = "No adjusted associations among 136 local tests. The heatmaps partition predictions."
             elif name == "Fig8":
                 subset = [t for t in tests if t["panel"] == letter]
                 expected = Counter(t["symbol"] for t in subset)
@@ -166,7 +174,7 @@ def scripts():
 
 def main():
     rows = list(panels())
-    assert len(rows) == 104 and set(EVIDENCE) <= {r["figure"] + r["panel"] for r in rows}
+    assert len(rows) == 105 and set(EVIDENCE) <= {r["figure"] + r["panel"] for r in rows}
     tsv("panel_audit.tsv", rows)
     programs, current, duplicates = scripts()
     print(f"{len(LAYOUT)} figures, {len(rows)} panels, {len(programs)} source files checked")

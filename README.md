@@ -2,7 +2,7 @@
 
 [![OncoTracer](https://img.shields.io/github/v/release/cfarkas/oncotracer)](https://github.com/cfarkas/oncotracer/releases) [![Documentation](https://img.shields.io/badge/docs-read%20the%20guide-blue)](https://cfarkas.github.io/oncotracer/cohort/)
 
-**Figure 4** estimates the share of DNA from each reference cell type. **Figure 8** compares methylation at transcription factor binding regions before and after accounting for cell composition.
+**Figure 4** estimates the share of DNA from each reference cell type. **Figure 8** compares what the reads show at transcription factor sites with what the estimated cell mixture predicts. The **residual** is the measured difference between sites and nearby DNA minus that prediction. [Try the calculation](https://cfarkas.github.io/oncotracer/cohort/#measured-expected-and-residual).
 
 [Try the example](#quick-start) · [Run your samples](#run-your-samples) · [Repeat Figure 8 with public data](#repeat-figure-8-with-public-data) · [Find a figure](#find-a-figure)
 
@@ -46,6 +46,8 @@ bash example.sh --public
 ```
 
 Open `GSE280090/figure8/` for the graphs and statistics. Of 147 factors, 24 differed before accounting for cell composition and 11 differed after adjustment. Eight appeared in both sets.
+
+For EBF1, the measured B-ALL minus AML difference was −3.78 percentage points. The cell mixtures predicted −2.05, leaving a residual difference of −1.73. [Panel D](Fig8/composition/cell_states.py) breaks down the prediction for our study. It requires the separate study inputs. Public data alone reproduce the public comparisons in A–C.
 
 ## Find a figure
 
