@@ -18,6 +18,8 @@ bash example.sh
 
 The first run installs OncoTracer in a local environment and downloads the [131 MB reference](https://doi.org/10.5281/zenodo.25469261) for noncommercial research. The example simulates six blood samples rich in B cells and six rich in monocytes.
 
+To compare the simulated and estimated leading cell types for each sample, run [`bash commands.txt`](commands.txt) in place of `bash example.sh`.
+
 ### View the results
 
 Open `demo/results/`.

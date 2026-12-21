@@ -1,0 +1,26 @@
+# Run with 'bash commands.txt' on Linux with Python 3.10–3.13.
+# The first launch installs OncoTracer 8.0.0 and downloads the 131 MB reference.
+# The example uses six B-cell-rich and six monocyte-rich simulated blood samples.
+set -eu
+cd "$(dirname "$0")"
+bash example.sh
+
+# Compare the largest simulated DNA fraction with the largest estimate per sample.
+.example-env/bin/python - <<'PY'
+import pandas as pd
+
+known = pd.read_table("demo/inputs/known_fractions.tsv", index_col="sample")
+results = pd.read_table("demo/results/fractions.tsv")
+estimated = results.pivot(index="sample", columns="state", values="fraction")
+summary = pd.DataFrame({
+    "Simulated": known.idxmax(axis=1),
+    "Estimated": estimated.idxmax(axis=1),
+    "Estimated DNA share": estimated.max(axis=1).map("{:.1%}".format),
+})
+print(summary.to_string())
+PY
+
+# Open these plots to see the full mixture and the effect of adjusting for it.
+# demo/results/Blood17_fractions_1.pdf
+# demo/results/factor_heatmap_1_1.pdf
+# The statistical comparisons are in demo/results/factor_tests.tsv.
