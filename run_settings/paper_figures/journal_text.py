@@ -185,7 +185,7 @@ ALT = {
         "Both heatmaps order participants by AML, ALL and control status, with tracks for diagnosis and source. "
         "Violins compare eight factors. A dot plot groups 140,278 marker CpGs by 17 reference cell types in 16 study profiles. "
         "Rings mark each sample’s three largest EB50 fractions. Modification at naïve and memory B-cell markers is lower in ALL. "
-        "A network using the 17 percentages classified 34 of 36 public profiles and nine of nine study cases correctly. In E, blue raises the ALL score and red lowers it. Bars rank the absolute contributions. Dots show balanced accuracy and macro F1 for each marker set alone. The matrices show both class F1 scores and area under the ROC curve."
+        "E shows the network, validation curves and nine study predictions. In F, blue increases the ALL score and red decreases it. Bars rank the mean absolute SHAP contributions. G compares balanced accuracy and macro F1 for each marker set alone. H compares five classifiers in both cohorts."
     ),
     7: (
         "Five-CpG patterns on single reads illustrate two of six candidate regions. A scatterplot compares "

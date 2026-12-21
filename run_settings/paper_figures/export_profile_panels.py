@@ -43,7 +43,10 @@ def export(BASE, stem, expected):
                 C=["This Study", "GSE280090", "MEF2B", "PAX5"],
                 D=["This Study", "Neutrophil", "Monocyte", "CpGs measured", "Top 3 EB50 shares", "GSE280090", "Combined"],
                 E=["CpG network", "Five-fold cross-validation", "Study predictions", "Training epoch", "ALL score",
-                   "SHAP by case", "Mean |SHAP|", "Balanced accuracy", "Macro F1", "AUC", "GSE280090", "95% CI"],
+                   "GSE280090", "95% CI"],
+                F=["SHAP by case", "Mean |SHAP|", "9 study cases"],
+                G=["One marker set at a time", "Balanced accuracy", "Macro F1", "GSE280090", "This Study"],
+                H=["Performance", "Correct", "Classifier", "AUC", "GSE280090", "Ridge logistic"],
             )
             assert not re.search(r"\bns\b", page.get_text())
         else:
@@ -60,20 +63,21 @@ def export(BASE, stem, expected):
         for panel, labels in required.items():
             panel_text = page.get_text(clip=pdf.Rect(boxes[panel]))
             assert all(t in panel_text for t in labels), (panel, labels, panel_text)
-            if stem == "Figure_8" and panel in "DE":
+            if stem == "Figure_8" and panel in "DEF":
                 import csv
                 with (BASE / "composition/results/genomic_context.tsv").open() as table:
                     names = {r["sample"] for r in csv.DictReader(table, delimiter="\t")
                              if panel == "D" or r["diagnosis"] != "Control"}
                 assert len(names) == (16 if panel == "D" else 9) and all(n in panel_text for n in names), panel
                 assert not re.search(r"\bL\d+\b", panel_text), panel
-            if stem == "Figure_8" and panel == "E":
+            if stem == "Figure_8" and panel in "FG":
                 with (BASE / "composition/results/subtype_importance.tsv").open() as table:
                     rows = list(csv.DictReader(table, delimiter="\t"))
                 assert len(rows) == 17
                 for row in rows:
                     assert row["state"].replace("Naive", "Naïve") in panel_text
-                    assert f"{float(row['mean_abs_shap']):.3f}" in panel_text
+                    if panel == "F":
+                        assert f"{float(row['mean_abs_shap']):.3f}" in panel_text
             if stem == "Figure_8" and panel == "C":
                 assert "0 = measured matches expected" not in panel_text
             if stem == "Figure_8" and panel in {"B", "C"}:
@@ -113,4 +117,4 @@ def export(BASE, stem, expected):
 if __name__ == "__main__":
     (name,) = sys.argv[1:]
     stem = {"Fig8": "Figure_8", "Supp7": "Supplementary_Figure_7"}[name]
-    export(ROOT / name, stem, "ABCDE" if name == "Fig8" else "ABCDEFGH")
+    export(ROOT / name, stem, "ABCDEFGH")

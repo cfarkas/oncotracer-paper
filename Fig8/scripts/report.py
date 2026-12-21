@@ -16,7 +16,7 @@ from workbook import frames as composition_sheets
 
 def score_colors(sheet, table):
     """Keep zero and the scale endpoints fixed across marker and classifier sheets."""
-    if sheet.name in {"E Performance", "E One marker set"}:
+    if sheet.name in {"H Performance", "G One marker set"}:
         for field in (
             "accuracy",
             "balanced_accuracy",
@@ -41,7 +41,7 @@ def score_colors(sheet, table):
                     "max_color": "#75B5D6",
                 },
             )
-    elif sheet.name == "E SHAP rank":
+    elif sheet.name == "F SHAP rank":
         sheet.freeze_panes(3, 2)
         sheet.conditional_format(
             3,

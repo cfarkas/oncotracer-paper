@@ -17,18 +17,6 @@ NOTES = {
         "D Marker regions",
         "GRCh38, 0-based, end exclusive. Reference contrast is the state percentage minus the mean for the other 16 states. The greatest absolute contrast assigns the state. A vertical bar joins tied states. Totals count shared positions once.",
     ),
-    "subtype_metrics": (
-        "E Performance",
-        "ALL is positive. Public CV holds out one public fold at a time. Study transfer uses the full public fit. Linked pairs were tested separately by study leave-one-out. Exact binomial accuracy intervals apply only to transfer. Micro F1 equals accuracy. Balanced accuracy averages both recalls. Macro F1 averages both F1 scores.",
-    ),
-    "subtype_single_metrics": (
-        "E One marker set",
-        "One ridge logistic model per marker set on identical public splits. Balanced accuracy averages class recalls. Macro F1 averages AML and ALL F1. Precision is blank for a class with no predicted positives.",
-    ),
-    "subtype_single_predictions": (
-        "E Single-set scores",
-        "Each model uses just one row of D. Folds 1–5 hold out public profiles. Fold 6 fits all public profiles and scores the nine study cases. Scores of at least 0.5 predict ALL.",
-    ),
     "subtype_predictions": (
         "E Predictions",
         "Scores ≥0.5 indicate ALL. Public ALL is B-ALL. Folds 1–5 hold out GSE280090 profiles. Fold 6 applies the public fit to all nine cases. Local leave-one-out has separate folds. Scores do not quantify diagnostic risk.",
@@ -42,12 +30,24 @@ NOTES = {
         "Five public fits with independent fixed seeds, evaluated in the study cases. The symbol in panel E is the mean ALL score. Horizontal lines span the five scores.",
     ),
     "subtype_shap": (
-        "E SHAP",
+        "F SHAP",
         "Positive contributions raise the ALL score and negative contributions lower it. Add the 17 contributions to the public background mean once per sample. Computed across all 131,072 feature subsets with each of 36 public profiles as background.",
     ),
     "subtype_importance": (
-        "E SHAP rank",
+        "F SHAP rank",
         "Bars show mean absolute SHAP. Diagnosis means and cases use signed values. Blue raises the ALL score and red lowers it relative to the public average. Cases follow the order in E.",
+    ),
+    "subtype_single_metrics": (
+        "G One marker set",
+        "One ridge logistic model per marker set on identical public splits. Balanced accuracy averages class recalls. Macro F1 averages AML and ALL F1. Precision is blank for a class with no predicted positives.",
+    ),
+    "subtype_single_predictions": (
+        "G Single-set scores",
+        "Each model uses just one row of D. Folds 1–5 hold out public profiles. Fold 6 fits all public profiles and scores the nine study cases. Scores of at least 0.5 predict ALL.",
+    ),
+    "subtype_metrics": (
+        "H Performance",
+        "ALL is positive. Public CV holds out one public fold at a time. Study transfer uses the full public fit. Linked pairs were tested separately by study leave-one-out. Exact binomial accuracy intervals apply only to transfer. Micro F1 equals accuracy. Balanced accuracy averages both recalls. Macro F1 averages both F1 scores.",
     ),
     "subtype_omissions": (
         "E Omit one set",

@@ -172,6 +172,8 @@ def proof(folder, stem):
             "Fig. 8B",
             "Fig. 8D",
             "Fig. 8E",
+            "Fig. 8F,G",
+            "Fig. 8H",
             "34 of 36",
             "0.893",
             "0.708",

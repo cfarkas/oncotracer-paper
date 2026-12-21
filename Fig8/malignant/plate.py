@@ -28,13 +28,20 @@ TEAL = "#007d79"
 OCHRE = "#b15d16"
 SLATE = "#627386"
 
+BASE_WIDTH = 1200
+WIDTH = 1320
 LOWER_TOP = 1192
+MARKER_TOP = LOWER_TOP + 222
+METRICS_TOP = 1740
 TILES = dict(
-    A=(0, 0, 1200, 268),
-    B=(0, 268, 1200, 880),
-    C=(0, 880, 1200, LOWER_TOP),
+    A=(0, 0, WIDTH, 268),
+    B=(0, 268, WIDTH, 880),
+    C=(0, 880, WIDTH, LOWER_TOP),
     D=(0, LOWER_TOP, 592, 1896),
-    E=(592, LOWER_TOP, 1200, 1896),
+    E=(592, LOWER_TOP, WIDTH, MARKER_TOP),
+    F=(592, MARKER_TOP, 1004, METRICS_TOP),
+    G=(1004, MARKER_TOP, WIDTH, METRICS_TOP),
+    H=(592, METRICS_TOP, WIDTH, 1896),
 )
 TESTS = pd.read_table(DEST / "panel_tests.tsv")
 DIVERGE = mpl.colors.LinearSegmentedColormap.from_list(
@@ -60,7 +67,7 @@ def annotation(row):
 
 
 class Sheet(Page):
-    W = 1200
+    W = BASE_WIDTH
 
     def __init__(self, only=False):
         h = TILES["A"][3] - TILES["A"][1]
@@ -68,8 +75,11 @@ class Sheet(Page):
             self,
             8,
             h if only else TILES["D"][3],
-            {"A": (0, 0, 1200, h)} if only else TILES,
+            {"A": TILES["A"]} if only else TILES,
         )
+        # Add space horizontally without shrinking the type or changing the page height.
+        self.W = WIDTH
+        self.fig.set_figwidth(self.W * self.SCALE / 72)
         # An isolated rebuild must write beside its own inputs, even with shared drawing code.
         self.folder = FIG
         self.s = self.SCALE
@@ -92,7 +102,7 @@ class Sheet(Page):
     def rule(self, x, r, y, c="#acbec8", lw=0.82):
         self.fig.add_artist(
             Line2D(
-                [x / 1200, r / 1200],
+                [x / self.W, r / self.W],
                 [1 - y / self.H] * 2,
                 transform=self.fig.transFigure,
                 lw=lw * self.s,
@@ -112,7 +122,7 @@ class Sheet(Page):
     def swatch(self, x, y, t, c, m="o", s=11.7):
         self.fig.add_artist(
             Line2D(
-                [x / 1200],
+                [x / self.W],
                 [1 - y / self.H],
                 marker=m,
                 ms=self.s * 7,
@@ -155,14 +165,16 @@ def signed(value):
 def schematic(f):
     from matplotlib.patches import FancyBboxPatch, Polygon
 
-    ax = f.canvas(0, 0, 1200, 268)
+    # Center the four drawings as a unit to preserve the geometry of the cells.
+    offset = (f.W - BASE_WIDTH) / 2
+    ax = f.canvas(offset, 0, BASE_WIDTH, 268)
     for x, title in [
         (128, "Blood and bone marrow"),
         (424, "Cell composition"),
         (742, "Factor binding regions"),
         (1048, "EBF1  ·  B-ALL minus AML"),
     ]:
-        f.txt(x, 20, title, 16, True)
+        f.txt(offset + x, 20, title, 16, True)
     # A blood collection tube, mixed cell population and native DNA passing through a pore.
     ax.add_patch(
         FancyBboxPatch(
@@ -234,9 +246,9 @@ def schematic(f):
         ax.add_patch(
             Circle((x[j], y[j]), 3.7, fc=PLUM if j != 34 else "white", ec=PLUM, lw=1)
         )
-    f.txt(137, 192, "Native nanopore reads", 14.1, True)
-    f.txt(137, 215, "5mC + 5hmC at CpGs", 13.1)
-    f.txt(137, 237, "52 profiles in two cohorts", 12.6)
+    f.txt(offset + 137, 192, "Native nanopore reads", 14.1, True)
+    f.txt(offset + 137, 215, "5mC + 5hmC at CpGs", 13.1)
+    f.txt(offset + 137, 237, "52 profiles in two cohorts", 12.6)
     arrow(ax, (256, 109), (293, 109))
     # Reference panel and per-sample fractions.
     for k, (y, c) in enumerate(
@@ -266,15 +278,15 @@ def schematic(f):
     ):
         ax.add_patch(Rectangle((488, y), 47, height, fc=c, ec="white", lw=1.3))
         y += height
-    f.txt(416, 192, "17 reference cell states", 14.1, True)
-    f.txt(416, 215, "EB50 estimates their DNA fractions", 12.7)
-    f.txt(416, 237, "from 9,496 marker regions", 12.7)
+    f.txt(offset + 416, 192, "17 reference cell states", 14.1, True)
+    f.txt(offset + 416, 215, "EB50 estimates their DNA fractions", 12.7)
+    f.txt(offset + 416, 237, "from 9,496 marker regions", 12.7)
     arrow(ax, (553, 109), (587, 109))
     # Matched 1 kb bins, separated by 5 kb. Profiles are illustrative.
     centers = [633, 741, 849]
     for i, x in enumerate(centers):
         c = [SLATE, TEAL, SLATE][i]
-        f.txt(x, 58, ["Flank", "Site", "Flank"][i], 13.5, True, c)
+        f.txt(offset + x, 58, ["Flank", "Site", "Flank"][i], 13.5, True, c)
         ax.add_patch(
             Rectangle((x - 32, 76), 64, 94, ec="none", fc=blend(c, "white", 0.88))
         )
@@ -293,9 +305,9 @@ def schematic(f):
                         lw=1.1,
                     )
                 )
-    f.txt(741, 192, "Site minus flanking DNA", 14.1, True)
-    f.txt(741, 215, "Measured in reads", 12.9, True, PLUM)
-    f.txt(741, 237, "Expected from cell mixture", 12.9, True, TEAL)
+    f.txt(offset + 741, 192, "Site minus flanking DNA", 14.1, True)
+    f.txt(offset + 741, 215, "Measured in reads", 12.9, True, PLUM)
+    f.txt(offset + 741, 237, "Expected from cell mixture", 12.9, True, TEAL)
     arrow(ax, (892, 109), (919, 109))
     # The three spans share an origin and a scale, and are the actual EBF1 contrast.
     measured = test("B", "EBF1 Observed").estimate
@@ -305,19 +317,19 @@ def schematic(f):
         (106, "Expected", measured - residual, TEAL),
         (149, "Residual", residual, INK),
     ]:
-        f.label(935, y, title, 12.8, "bold", c)
+        f.label(offset + 935, y, title, 12.8, "bold", c)
         ax.add_patch(Rectangle((1140 + value * 28, y - 7), -value * 28, 14, fc=c))
-        f.label(1187, y, signed(value), 12.4, "bold", c, "right")
+        f.label(offset + 1187, y, signed(value), 12.4, "bold", c, "right")
     ax.plot([1140, 1140], [44, 166], color=INK, lw=0.9)
-    f.txt(1056, 192, "Residual = measured − expected", 14.1, True)
+    f.txt(offset + 1056, 192, "Residual = measured − expected", 14.1, True)
     f.txt(
-        1056,
+        offset + 1056,
         215,
         f"{signed(measured)} − ({signed(measured - residual)}) = {signed(residual)}",
         13.8,
         True,
     )
-    f.txt(1056, 237, "GSE280090  ·  percentage points", 12.7)
+    f.txt(offset + 1056, 237, "GSE280090  ·  percentage points", 12.7)
 
 
 def ramp(f, x, y, width, cmap, values, labels):
@@ -330,22 +342,23 @@ def ramp(f, x, y, width, cmap, values, labels):
 
 def heatmaps(f, data):
     top = TILES["B"][1]
-    f.txt(298, top + 17, "Measured  ·  site minus flanks", 16, True)
-    f.txt(900, top + 17, "Residual  ·  measured minus expected", 16, True)
+    half = f.W / 2
+    f.txt(half / 2, top + 17, "Measured  ·  site minus flanks", 16, True)
+    f.txt(1.5 * half, top + 17, "Residual  ·  measured minus expected", 16, True)
     colors = {"AML": RED, "ALL": BLUE, "Control": GREEN}
     sources = {PUBLIC: "#425570", STUDIES[0]: "#e4aa45"}
     f.swatch(47, top + 49, "GSE280090 (36)", sources[PUBLIC], "s", 12.6)
     f.swatch(178, top + 49, "This Study (16)", sources[STUDIES[0]], "s", 12.6)
-    f.txt(471, top + 49, "Difference from study row mean (pp)", 12.6)
-    ramp(f, 598, top + 40, 130, DIVERGE, (-5, 5), ["−5", "0", "+5"])
-    f.txt(981, top + 49, "Δ  B-ALL minus AML in GSE280090 (pp)", 12.8)
+    f.txt(half - 129, top + 49, "Difference from study row mean (pp)", 12.6)
+    ramp(f, half - 2, top + 40, 130, DIVERGE, (-5, 5), ["−5", "0", "+5"])
+    f.txt(f.W - 219, top + 49, "Δ  B-ALL minus AML in GSE280090 (pp)", 12.8)
     factors = data.factor.unique()
     units = data[data.row == 1].sort_values("column")
     groups = units.diagnosis.value_counts(sort=False)
     assert groups.to_dict() == {"AML": 28, "ALL": 17, "Control": 7}
     assert units.diagnosis.tolist() == ["AML"] * 28 + ["ALL"] * 17 + ["Control"] * 7
-    w = 437
-    for x, kind in [(80, "Observed"), (680, "Residual")]:
+    w = half - 163
+    for x, kind in [(80, "Observed"), (half + 80, "Residual")]:
         # Each heatmap and both annotation strips share a single column index.
         mat = data.pivot(
             index="row", columns="column", values=kind.lower() + "_centered"
@@ -383,15 +396,15 @@ def heatmaps(f, data):
                 strip.axvline(cut - 0.5, c="white", lw=1.45 * f.s)
         for cut in groups.cumsum().iloc[:-1]:
             ax.axvline(cut - 0.5, c="white", lw=1.45 * f.s)
-        f.txt(x + 462, top + 99, "Δ", 12.4, True)
+        f.txt(x + w + 25, top + 99, "Δ", 12.4, True)
         for i, factor in enumerate(factors):
             y = top + 112 + (i + 0.5) * 482 / len(factors)
             f.label(x - 6, y, factor, 12.5, "normal", INK, "right")
             sig = TESTS[(TESTS.panel == "B") & (TESTS.endpoint == factor + " " + kind)]
             if len(sig):
                 t = sig.iloc[0]
-                f.label(x + 476, y, signed(t.estimate), 12.2, "bold", INK, "right")
-                f.label(x + 480, y + 1, t.symbol, 12.4, "bold")
+                f.label(x + w + 39, y, signed(t.estimate), 12.2, "bold", INK, "right")
+                f.label(x + w + 43, y + 1, t.symbol, 12.4, "bold")
 
 
 def violins(f, shared, data):
@@ -403,15 +416,16 @@ def violins(f, shared, data):
         17.5,
         "bold",
     )
-    f.label(444, top + 18, PUBLIC, 14.5, "bold")
-    f.swatch(554, top + 18, "B-ALL (11)", BLUE, s=13.8)
-    f.swatch(659, top + 18, "AML (25)", RED, s=13.8)
-    f.label(760, top + 18, "This Study", 14.5, "bold")
-    f.swatch(865, top + 18, "ALL (3)", BLUE, "D", s=13.8)
-    f.swatch(951, top + 18, "AML (3)", RED, "D", s=13.8)
+    extra = f.W - BASE_WIDTH
+    f.label(444 + extra / 2, top + 18, PUBLIC, 14.5, "bold")
+    f.swatch(554 + extra / 2, top + 18, "B-ALL (11)", BLUE, s=13.8)
+    f.swatch(659 + extra / 2, top + 18, "AML (25)", RED, s=13.8)
+    f.label(760 + extra, top + 18, "This Study", 14.5, "bold")
+    f.swatch(865 + extra, top + 18, "ALL (3)", BLUE, "D", s=13.8)
+    f.swatch(951 + extra, top + 18, "AML (3)", RED, "D", s=13.8)
     f.fig.add_artist(
         Line2D(
-            [1060 / f.W],
+            [(1060 + extra) / f.W],
             [1 - (top + 18) / f.H],
             marker="D",
             ms=f.s * 7.5,
@@ -420,10 +434,11 @@ def violins(f, shared, data):
             transform=f.fig.transFigure,
         )
     )
-    f.label(1071, top + 18, "Mixed ALL (3)", 13.8)
+    f.label(1071 + extra, top + 18, "Mixed ALL (3)", 13.8)
     # Keep the labels at full size and leave room for the factor names.
     height = TILES["C"][3] - top - 102
-    ax = f.plot(66, top + 63, 1116, height)
+    width = f.W - 84
+    ax = f.plot(66, top + 63, width, height)
     ax.set(
         xlim=(-0.5, len(shared) - 0.5),
         ylim=(-10, 5),
@@ -442,7 +457,7 @@ def violins(f, shared, data):
     for j, gene in enumerate(shared):
         part = data[data.factor == gene]
         t = test("C", gene + " Residual")
-        f.txt(66 + 1116 * (j + 0.5) / len(shared), top + 45, annotation(t), 14.0, True)
+        f.txt(66 + width * (j + 0.5) / len(shared), top + 45, annotation(t), 14.0, True)
         if j:
             ax.axvline(j - 0.5, c=GRID, lw=0.8 * f.s)
         for diagnosis, x, c in [("ALL", j - 0.208, BLUE), ("AML", j + 0.208, RED)]:
@@ -660,8 +675,9 @@ def states(f, samples):
 
 def learning_curves(f, top):
     curves = read("subtype_curves")
-    f.txt(856, top + 49, "Five-fold cross-validation", 12.9, True)
-    ax = f.plot(791, top + 82, 148, 92)
+    width = 148 + (f.W - BASE_WIDTH) / 2
+    f.txt(791 + width / 2, top + 49, "Five-fold cross-validation", 12.9, True)
+    ax = f.plot(791, top + 82, width, 92)
     ax.grid(axis="y", color=GRID, lw=0.65 * f.s)
     for key, label, color, style, marker in [
         ("training", "Training", TEAL, "-", "o"),
@@ -707,15 +723,18 @@ def learning_curves(f, top):
 
 
 def prediction_scores(f, top, cases, metric):
-    f.txt(1072, top + 49, "Study predictions", 12.9, True)
+    width = 144 + (f.W - BASE_WIDTH) / 2
+    left = f.W - width - 22
+    center = left + width / 2
+    f.txt(center - 30, top + 49, "Study predictions", 12.9, True)
     f.txt(
-        1072,
+        center - 30,
         top + 66,
         f"{metric.correct:.0f}/{metric.n:.0f} correct   ·   95% CI {metric.ci_low:.1%}–{metric.ci_high:.0%}",
         11,
     )
     starts = read("subtype_starts").set_index("sample")
-    ax = f.plot(1034, top + 77, 144, 100)
+    ax = f.plot(left, top + 77, width, 100)
     ax.spines["left"].set_visible(False)
     ax.axvline(0.5, ls=(0, (3, 3)), color=INK, lw=0.86 * f.s)
     for i, t in enumerate(cases.itertuples()):
@@ -743,9 +762,9 @@ def prediction_scores(f, top, cases, metric):
     )
     ax.tick_params(axis="y", length=0, labelsize=10.6 * f.s)
     ax.tick_params(axis="x", labelsize=10.5 * f.s, pad=1.4 * f.s)
-    f.swatch(998, top + 203, "AML", RED, "o", 10.9)
-    f.txt(1104, top + 203, "ALL score", 11.4)
-    f.swatch(1157, top + 203, "ALL", BLUE, "D", 10.9)
+    f.swatch(left - 16, top + 203, "AML", RED, "o", 10.9)
+    f.txt(center, top + 203, "ALL score", 11.4)
+    f.swatch(f.W - 47, top + 203, "ALL", BLUE, "D", 10.9)
 
 
 def architecture(f, top):
@@ -795,7 +814,9 @@ PERFORMANCE = mpl.colors.LinearSegmentedColormap.from_list(
 )
 
 
-def marker_evidence(f, top, cases, footer):
+def marker_evidence(f, cases):
+    # The two panels share a row grid and the same ranking from the joint network.
+    _, top, _, bottom = TILES["F"]
     rank = read("subtype_importance").set_index("state")
     names = rank.index
     cols = cases["sample"].tolist()
@@ -804,14 +825,15 @@ def marker_evidence(f, top, cases, footer):
         .pivot(index="state", columns="sample", values="shap_all_score")
         .loc[names, cols]
     )
-    y = top + 284
-    h = footer - y - 28
+    y = top + 82
+    h = bottom - y - 24
     step = h / len(rank)
     left, width = 721, 153
-    f.txt(656, top + 228, "SHAP by case", 12.3, True)
-    ramp(f, 619, top + 239, 83, SHAP_COLORS, (-0.21, 0.21), ["−0.21", "0", "+0.21"])
-    f.label(609, top + 273, "AML", 10.8, "bold", RED)
-    f.label(709, top + 273, "ALL", 10.8, "bold", BLUE, "right")
+    f.label(627, top + 17, "SHAP by case", 14.4, "bold")
+    f.rule(603, 719, top + 32, TEAL, 1.2)
+    ramp(f, 620, top + 38, 82, SHAP_COLORS, (-0.21, 0.21), ["−0.21", "0", "+0.21"])
+    f.label(609, top + 72, "AML", 10.8, "bold", RED)
+    f.label(709, top + 72, "ALL", 10.8, "bold", BLUE, "right")
     ax = f.canvas(left, y, width, h)
     ax.imshow(
         matrix.to_numpy(),
@@ -847,8 +869,8 @@ def marker_evidence(f, top, cases, footer):
             "bold" if i < 3 else "normal",
             TEAL if i < 3 else INK,
         )
-    f.txt(932, top + 243, "Mean |SHAP|", 11.6, True)
-    f.txt(932, top + 259, "9 study cases", 10.8)
+    f.txt(941, top + 40, "Mean |SHAP|", 12.2, True)
+    f.txt(941, top + 58, "9 study cases", 10.8)
     ax = f.plot(887, y, 76, h)
     ax.spines["left"].set_visible(False)
     ax.barh(np.arange(len(names)), rank.mean_abs_shap, height=0.65, color="#20699e")
@@ -862,16 +884,31 @@ def marker_evidence(f, top, cases, footer):
     ax.tick_params(labelsize=10.2 * f.s, pad=2 * f.s)
     for i, x in enumerate(rank.mean_abs_shap):
         f.txt(980, y + (i + 0.5) * step, f"{x:.3f}", 10.2, i < 3)
+    single_marker_plots(f, names, y, h)
+
+
+def single_marker_plots(f, names, y, h):
+    left, top, right, _ = TILES["G"]
     single = read("subtype_single_metrics").set_index(["evaluation", "state"])
-    f.txt(1094, top + 230, "One marker set at a time", 12.1, True)
-    f.swatch(1008, top + 249, "GSE280090", TEAL, "o", 10.7)
-    f.swatch(1109, top + 249, "This Study", OCHRE, "D", 10.7)
+    f.label(left + 36, top + 17, "One marker set at a time", 14.4, "bold")
+    f.rule(left + 10, right - 14, top + 32, TEAL, 1.2)
+    f.swatch(left + 30, top + 47, "GSE280090", TEAL, "o", 11.1)
+    f.swatch(left + 150, top + 47, "This Study", OCHRE, "D", 11.1)
+    # Keep the set names visible in a stand-alone export of G, too.
+    width = (right - left - 146) / 2
+    for i, name in enumerate(names):
+        f.label(
+            right - 106,
+            y + (i + 0.5) * h / len(names),
+            name.replace("Naive", "Naïve"),
+            10.65,
+        )
     for x, title, field in [
-        (1006, "Balanced accuracy", "balanced_accuracy"),
-        (1107, "Macro F1", "macro_f1"),
+        (left + 14, "Balanced accuracy", "balanced_accuracy"),
+        (left + 34 + width, "Macro F1", "macro_f1"),
     ]:
-        f.txt(x + 39, top + 270, title, 10.65, True)
-        ax = f.plot(x, y, 78, h)
+        f.txt(x + width / 2, top + 67, title, 10.65, True)
+        ax = f.plot(x, y, width, h)
         ax.spines["left"].set_visible(False)
         ax.set(
             xlim=(-0.04, 1.04),
@@ -918,43 +955,49 @@ def classifier_metrics(f, top):
         ("Macro\nF1", "macro_f1"),
         ("AUC", "roc_auc"),
     ]
-    f.rule(603, 1186, top, SLATE, 0.75)
-    f.label(603, top + 31, "Classifier", 11.8, "bold")
+    left = 726
+    gap = 14
+    w = (f.W - left - gap - 14) / 2
+    f.label(627, top + 17, "Performance", 14.4, "bold")
+    f.rule(603, f.W - 14, top + 31, TEAL, 1.2)
+    f.label(603, top + 45, "Classifier", 11.8, "bold")
+    pitch = 18
+    first = top + 57
     for i, (_, name) in enumerate(methods):
-        f.label(603, top + 52 + 19.5 * i, name, 11.2, "bold" if not i else "normal")
+        f.label(
+            603, first + pitch * (i + 0.5), name, 11.2, "bold" if not i else "normal"
+        )
     for x, scope, title in [
-        (710, "Public CV", "GSE280090  ·  five folds"),
-        (951, "Study transfer", "This Study  ·  transfer"),
+        (left, "Public CV", "GSE280090  ·  five folds"),
+        (left + w + gap, "Study transfer", "This Study  ·  transfer"),
     ]:
-        w = 235
-        sw = (w - 40) / len(scores)
-        f.txt(x + w / 2, top + 10, title, 11.8, True)
-        f.rule(x, x + w, top + 19, SLATE, 0.75)
-        f.txt(x + 19, top + 31, "Correct", 10.2, True)
+        sw = (w - 44) / len(scores)
+        f.txt(x + w / 2, top + 17, title, 12.2, True)
+        f.txt(x + 21, top + 45, "Correct", 10.7, True)
         for j, (name, key) in enumerate(scores):
-            f.txt(x + 40 + sw * (j + 0.5), top + 31, name, 10.2, True, linespacing=0.99)
-        ax = f.canvas(x + 40, top + 42.25, w - 40, 97.5)
+            f.txt(x + 44 + sw * (j + 0.5), top + 45, name, 10.7, True, linespacing=0.99)
+        ax = f.canvas(x + 44, first, w - 44, pitch * len(methods))
         for i, (model, _) in enumerate(methods):
             r = table.loc[scope, model]
-            cy = top + 52 + 19.5 * i
-            f.txt(x + 19, cy, f"{r.correct:.0f}/{r.n:.0f}", 10.8, not i)
+            cy = first + pitch * (i + 0.5)
+            f.txt(x + 21, cy, f"{r.correct:.0f}/{r.n:.0f}", 10.8, not i)
             for j, (_, field) in enumerate(scores):
                 score = r[field]
                 c = PERFORMANCE(np.clip((score - 0.4) / 0.6, 0, 1))
                 ax.add_patch(
                     Rectangle(
-                        (j * sw, i * 19.5), sw, 19.5, fc=c, ec="white", lw=0.75 * f.s
+                        (j * sw, i * pitch), sw, pitch, fc=c, ec="white", lw=0.75 * f.s
                     )
                 )
                 f.txt(
-                    x + 40 + sw * (j + 0.5),
+                    x + 44 + sw * (j + 0.5),
                     cy,
                     f"{score:.3f}",
                     10.6,
                     not i,
                     "white" if score >= 0.84 else INK,
                 )
-    f.rule(603, 1186, top + 140, SLATE, 0.6)
+    f.rule(603, f.W - 14, first + pitch * len(methods), SLATE, 0.6)
 
 
 def classifier(f):
@@ -966,7 +1009,7 @@ def classifier(f):
         15.4,
         "bold",
     )
-    f.rule(603, 1186, top + 34, TEAL, 1.4)
+    f.rule(603, f.W - 14, top + 34, TEAL, 1.4)
     cases = read("subtype_predictions").query(
         "evaluation=='Study transfer' and model=='Network'"
     )
@@ -978,10 +1021,8 @@ def classifier(f):
     architecture(f, top)
     learning_curves(f, top)
     prediction_scores(f, top, cases, result)
-    f.rule(603, 1186, top + 214, SLATE, 0.75)
-    footer = TILES["E"][3] - 150
-    marker_evidence(f, top, cases, footer)
-    classifier_metrics(f, footer)
+    marker_evidence(f, cases)
+    classifier_metrics(f, TILES["H"][1])
 
 
 def main():

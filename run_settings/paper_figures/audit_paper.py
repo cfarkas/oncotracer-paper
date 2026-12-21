@@ -25,7 +25,7 @@ LAYOUT = {
     "Fig5": "Motif coverage|Motif variants|Chromosome profiles|Site versus flank replication|Motif centers between groups|Read examples|Motifs by tissue|Leukemia subtype contrast|Paired motif comparison|Clinical and cell associations",
     "Fig6": "Marrow case|Spanning reads|Promoter methylation|Linked genes|Culture flow cytometry|Marrow immunostaining|CNS case|Spanning reads|Promoter methylation|Linked genes|CNS immunostaining",
     "Fig7": "Training design|TAOK3 reads|UEVLD reads|Six candidate blocks|Within-read patterns|Site and flank distributions|Switches across factors|Blood cell map|Single-cell groups|Reference contrasts|Mixed reads",
-    "Fig8": "Cell mixture and reference binding sites|Measured and residual contrasts|Eight shared factors|CpG modification across EB50 marker regions|Transfer of ALL and AML classifier",
+    "Fig8": "Cell mixture and reference binding sites|Measured and residual contrasts|Eight shared factors|CpG modification across EB50 marker regions|Transfer of ALL and AML classifier|SHAP contributions|Individual marker models|Classifier performance",
     "Supp1": "|".join(["Candidate breakpoint and translations"] * 14),
     "Supp2": "Template depth|ClinVar observations|Variant evidence|Read counts",
     "Supp3": "Model design|Training curves|Blood benchmarks|Brain benchmarks",
@@ -142,6 +142,25 @@ def panels():
                     codes = {r["sample"] for r in csv.DictReader(handle, delimiter="\t")
                              if r["evaluation"] == "Study transfer"}
                 assert len(codes) == 9 and all(code in text for code in codes)
+                assert "Five-fold cross-validation" in text and "Study predictions" in text
+                status = "Prediction"
+                detail = "Five public folds and nine study cases. Intervals across five starts describe model variability."
+            elif key in {"Fig8F", "Fig8G"}:
+                results = dest / "composition/results"
+                with (results / "subtype_importance.tsv").open() as handle:
+                    ranking = list(csv.DictReader(handle, delimiter="\t"))
+                assert len(ranking) == 17 and all(r["state"].replace("Naive", "Naïve") in text for r in ranking)
+                status = "Prediction"
+                if key == "Fig8F":
+                    assert "SHAP by case" in text
+                    magnitudes = Counter(f"{float(r['mean_abs_shap']):.3f}" for r in ranking)
+                    assert not (magnitudes - Counter(text.split())), key
+                    detail = "Signed SHAP contributions to the ALL score in nine cases. Bars show mean absolute contributions."
+                else:
+                    assert "One marker set at a time" in text and "Macro F1" in text
+                    detail = "Ridge logistic models use one marker set each, with the same five public folds and nine study cases."
+            elif key == "Fig8H":
+                results = dest / "composition/results"
                 expected_labels = Counter()
                 with (results / "subtype_metrics.tsv").open() as handle:
                     for row in csv.DictReader(handle, delimiter="\t"):
@@ -150,9 +169,9 @@ def panels():
                             for field in ("balanced_accuracy", "aml_f1", "all_f1", "macro_f1", "roc_auc"):
                                 expected_labels[f"{float(row[field]):.3f}"] += 1
                 assert not (expected_labels - Counter(text.split())), key
-                assert "SHAP by case" in text and "One marker set at a time" in text
+                assert "Performance" in text and sum(expected_labels.values()) == 60
                 status = "Prediction"
-                detail = "Five public folds and nine study cases. All classifier weights shown use public data. Signed SHAP values describe the full model. Each dot compares a marker set on its own. Intervals across starts describe model variability."
+                detail = "Five classifiers fitted on public data. Each cohort shows counts, balanced accuracy, both class F1 scores, macro F1 and area under the ROC curve."
             elif name == "Fig8":
                 subset = [t for t in tests if t["panel"] == letter]
                 expected = Counter(t["symbol"] for t in subset)
@@ -193,7 +212,7 @@ def scripts():
 
 def main():
     rows = list(panels())
-    assert len(rows) == 106 and set(EVIDENCE) <= {r["figure"] + r["panel"] for r in rows}
+    assert len(rows) == 109 and set(EVIDENCE) <= {r["figure"] + r["panel"] for r in rows}
     tsv("panel_audit.tsv", rows)
     programs, current, duplicates = scripts()
     print(f"{len(LAYOUT)} figures, {len(rows)} panels, {len(programs)} source files checked")

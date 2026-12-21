@@ -91,4 +91,4 @@ if __name__ == "__main__":
         assert {p.name for p in out.iterdir() if p.is_file()} == set(analysis["inputs"])
         for path, expected in analysis["inputs"].items():
             assert digest(out / path) == expected, path
-    verify(folder, {"Fig8": "Figure_8", "Supp7": "Supplementary_Figure_7"}[name], "ABCDE" if name=="Fig8" else "ABCDEFGH")
+    verify(folder, {"Fig8": "Figure_8", "Supp7": "Supplementary_Figure_7"}[name], "ABCDEFGH")
