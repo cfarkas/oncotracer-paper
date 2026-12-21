@@ -28,12 +28,13 @@ TEAL = "#007d79"
 OCHRE = "#b15d16"
 SLATE = "#627386"
 
+LOWER_TOP = 1192
 TILES = dict(
     A=(0, 0, 1200, 268),
     B=(0, 268, 1200, 880),
-    C=(0, 880, 1200, 1234),
-    D=(0, 1234, 592, 1896),
-    E=(592, 1234, 1200, 1896),
+    C=(0, 880, 1200, LOWER_TOP),
+    D=(0, LOWER_TOP, 592, 1896),
+    E=(592, LOWER_TOP, 1200, 1896),
 )
 TESTS = pd.read_table(DEST / "panel_tests.tsv")
 DIVERGE = mpl.colors.LinearSegmentedColormap.from_list(
@@ -420,7 +421,9 @@ def violins(f, shared, data):
         )
     )
     f.label(1071, top + 18, "Mixed ALL (3)", 13.8)
-    ax = f.plot(66, top + 72, 1116, 235)
+    # Keep the labels at full size and leave room for the factor names.
+    height = TILES["C"][3] - top - 102
+    ax = f.plot(66, top + 63, 1116, height)
     ax.set(
         xlim=(-0.5, len(shared) - 0.5),
         ylim=(-10, 5),
@@ -428,6 +431,8 @@ def violins(f, shared, data):
         xticks=np.arange(len(shared)),
         xticklabels=shared,
     )
+    # Convert marker spacing to residual units so moving the panel edge preserves separation.
+    units_per_point = (ax.get_ylim()[1] - ax.get_ylim()[0]) / height
     ax.axhline(0, color=SLATE, lw=0.8 * f.s, ls="--")
     ax.set_ylabel("Measured minus expected (pp)", fontsize=15.1 * f.s)
     ax.tick_params(axis="y", labelsize=14.0 * f.s)
@@ -437,7 +442,7 @@ def violins(f, shared, data):
     for j, gene in enumerate(shared):
         part = data[data.factor == gene]
         t = test("C", gene + " Residual")
-        f.txt(66 + 1116 * (j + 0.5) / len(shared), top + 52, annotation(t), 14.0, True)
+        f.txt(66 + 1116 * (j + 0.5) / len(shared), top + 45, annotation(t), 14.0, True)
         if j:
             ax.axvline(j - 0.5, c=GRID, lw=0.8 * f.s)
         for diagnosis, x, c in [("ALL", j - 0.208, BLUE), ("AML", j + 0.208, RED)]:
@@ -457,7 +462,7 @@ def violins(f, shared, data):
                 zorder=2,
             )
             ax.scatter(
-                x + beeswarm(vals, 0.35, 0.036),
+                x + beeswarm(vals, 5.4 * units_per_point, 0.036),
                 vals,
                 c=c,
                 s=(4.9 * f.s) ** 2,
@@ -476,7 +481,7 @@ def violins(f, shared, data):
             y = local.residual.to_numpy()
             mix = local.tissue.eq("Mixed").to_numpy()
             ax.scatter(
-                x + 0.134 + beeswarm(y, 0.58, 0.057),
+                x + 0.134 + beeswarm(y, 9 * units_per_point, 0.057),
                 y,
                 fc=[("white" if m else c) for m in mix],
                 marker="D",
@@ -516,7 +521,6 @@ FAMILIES = [
 ]
 STATE_ORDER = [name for _, group in FAMILIES for name in group]
 BREAKS = np.cumsum([len(group) for _, group in FAMILIES])
-ROW = 22.2
 GROUPS = [("AML", "AML", RED), ("ALL", "ALL", BLUE), ("Control", "Controls", GREEN)]
 PALETTE = {k: c for k, _, c in GROUPS}
 SIGNAL = mpl.colors.LinearSegmentedColormap.from_list(
@@ -548,7 +552,9 @@ def circle(f, x, y, size, filled=True):
 def states(f, samples):
     top = TILES["D"][1]
     y = top + 124
-    height = len(STATE_ORDER) * ROW
+    footer = TILES["D"][3] - 84
+    height = footer - y - 80
+    row_height = height / len(STATE_ORDER)
     signal = read("marker_signal")
     f.label(
         42,
@@ -569,7 +575,7 @@ def states(f, samples):
     f.label(41, top + 89, "Top 3 EB50 shares", 11.7, "bold")
     f.label(14, y - 10, "Reference cell type", 12.3, "bold")
     for i, state in enumerate(STATE_ORDER):
-        f.label(14, y + (i + 0.5) * ROW, state.replace("Naive", "Naïve"), 12.5)
+        f.label(14, y + (i + 0.5) * row_height, state.replace("Naive", "Naïve"), 12.5)
     width = 25.5
     for g, (code, label, color) in enumerate(GROUPS):
         people = samples[samples.diagnosis == code]
@@ -580,7 +586,7 @@ def states(f, samples):
         axis = f.canvas(x, y, w, height)
         view = signal[signal.unit.isin(people.unit)]
         dx = (view.column.to_numpy() - people.column.min() + 0.5) * width
-        dy = (pd.Index(STATE_ORDER).get_indexer(view.state) + 0.5) * ROW
+        dy = (pd.Index(STATE_ORDER).get_indexer(view.state) + 0.5) * row_height
         axis.scatter(
             dx,
             dy,
@@ -617,7 +623,7 @@ def states(f, samples):
         f.fig.add_artist(
             Line2D(
                 [13 / f.W, 578 / f.W],
-                [1 - (y + i * ROW) / f.H] * 2,
+                [1 - (y + i * row_height) / f.H] * 2,
                 color=SLATE if i in BREAKS else "#91a0a5",
                 lw=(1.0 if i in BREAKS else 0.68) * f.s,
                 ls=(0, (8, 4)),
@@ -632,20 +638,20 @@ def states(f, samples):
         "all_minus_aml_pp"
     )
     assert len(hits) == 2
-    f.rule(14, 578, top + 578, SLATE, 0.8)
-    f.label(14, top + 594, "ALL − AML (pp)", 12.8, "bold")
+    f.rule(14, 578, footer, SLATE, 0.8)
+    f.label(14, footer + 16, "ALL − AML (pp)", 12.8, "bold")
     for j, name in enumerate(hits.feature):
         f.label(
-            14, top + 618 + 24 * j, name.replace("Naive", "Naïve") + " markers", 12.5
+            14, footer + 40 + 24 * j, name.replace("Naive", "Naïve") + " markers", 12.5
         )
     for x, study in [(234, "This Study"), (377, "GSE280090"), (517, "Combined")]:
-        f.txt(x, top + 594, study, 12.8, True)
+        f.txt(x, footer + 16, study, 12.8, True)
         for j, name in enumerate(hits.feature):
             r = rows[(rows.study == study) & (rows.feature == name)].iloc[0]
             stars = "  " + test("D", name, study).symbol if r.q < 0.05 else ""
             f.txt(
                 x,
-                top + 618 + 24 * j,
+                footer + 40 + 24 * j,
                 signed(r.all_minus_aml_pp) + stars,
                 12.7,
                 bool(stars),
@@ -789,7 +795,7 @@ PERFORMANCE = mpl.colors.LinearSegmentedColormap.from_list(
 )
 
 
-def marker_evidence(f, top, cases):
+def marker_evidence(f, top, cases, footer):
     rank = read("subtype_importance").set_index("state")
     names = rank.index
     cols = cases["sample"].tolist()
@@ -798,9 +804,9 @@ def marker_evidence(f, top, cases):
         .pivot(index="state", columns="sample", values="shap_all_score")
         .loc[names, cols]
     )
-    y = top + 282
-    step = 12.25
-    h = len(rank) * step
+    y = top + 284
+    h = footer - y - 28
+    step = h / len(rank)
     left, width = 721, 153
     f.txt(656, top + 228, "SHAP by case", 12.3, True)
     ramp(f, 619, top + 239, 83, SHAP_COLORS, (-0.21, 0.21), ["−0.21", "0", "+0.21"])
@@ -912,27 +918,25 @@ def classifier_metrics(f, top):
         ("Macro\nF1", "macro_f1"),
         ("AUC", "roc_auc"),
     ]
-    f.rule(603, 1186, top + 512, SLATE, 0.75)
-    f.label(603, top + 543, "Classifier", 11.8, "bold")
+    f.rule(603, 1186, top, SLATE, 0.75)
+    f.label(603, top + 31, "Classifier", 11.8, "bold")
     for i, (_, name) in enumerate(methods):
-        f.label(603, top + 564 + 19.5 * i, name, 11.2, "bold" if not i else "normal")
+        f.label(603, top + 52 + 19.5 * i, name, 11.2, "bold" if not i else "normal")
     for x, scope, title in [
         (710, "Public CV", "GSE280090  ·  five folds"),
         (951, "Study transfer", "This Study  ·  transfer"),
     ]:
         w = 235
         sw = (w - 40) / len(scores)
-        f.txt(x + w / 2, top + 522, title, 11.8, True)
-        f.rule(x, x + w, top + 531, SLATE, 0.75)
-        f.txt(x + 19, top + 543, "Correct", 10.2, True)
+        f.txt(x + w / 2, top + 10, title, 11.8, True)
+        f.rule(x, x + w, top + 19, SLATE, 0.75)
+        f.txt(x + 19, top + 31, "Correct", 10.2, True)
         for j, (name, key) in enumerate(scores):
-            f.txt(
-                x + 40 + sw * (j + 0.5), top + 543, name, 10.2, True, linespacing=0.99
-            )
-        ax = f.canvas(x + 40, top + 554.25, w - 40, 97.5)
+            f.txt(x + 40 + sw * (j + 0.5), top + 31, name, 10.2, True, linespacing=0.99)
+        ax = f.canvas(x + 40, top + 42.25, w - 40, 97.5)
         for i, (model, _) in enumerate(methods):
             r = table.loc[scope, model]
-            cy = top + 564 + 19.5 * i
+            cy = top + 52 + 19.5 * i
             f.txt(x + 19, cy, f"{r.correct:.0f}/{r.n:.0f}", 10.8, not i)
             for j, (_, field) in enumerate(scores):
                 score = r[field]
@@ -950,7 +954,7 @@ def classifier_metrics(f, top):
                     not i,
                     "white" if score >= 0.84 else INK,
                 )
-    f.rule(603, 1186, top + 652, SLATE, 0.6)
+    f.rule(603, 1186, top + 140, SLATE, 0.6)
 
 
 def classifier(f):
@@ -975,8 +979,9 @@ def classifier(f):
     learning_curves(f, top)
     prediction_scores(f, top, cases, result)
     f.rule(603, 1186, top + 214, SLATE, 0.75)
-    marker_evidence(f, top, cases)
-    classifier_metrics(f, top)
+    footer = TILES["E"][3] - 150
+    marker_evidence(f, top, cases, footer)
+    classifier_metrics(f, footer)
 
 
 def main():
