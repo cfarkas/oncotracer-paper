@@ -171,6 +171,8 @@ def proof(folder, stem):
             "1.73",
             "Fig. 8B",
             "Fig. 8D",
+            "140,278",
+            "138,710",
             "0.914",
             "0.989",
             "8,640 simulated mixtures",

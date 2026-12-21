@@ -183,8 +183,9 @@ ALT = {
         "EB50 predicts the difference in CpG modification between reference factor sites and nearby DNA. "
         "The EBF1 B-ALL minus AML difference is −3.78 percentage points. The mixture predicts −2.05, leaving a residual of −1.73. "
         "Both heatmaps order participants by AML, ALL and control status, with tracks for diagnosis and source. "
-        "Violins compare eight factors. In the local study, the largest predicted term follows the most abundant reference state. "
-        "No association with measured differences passed correction across 136 tests."
+        "Violins compare eight factors. The final heatmap groups 140,278 CpGs in EB50 marker regions by "
+        "reference cell type across 16 study samples. Dot color shows mean modification and size shows "
+        "the number of covered CpGs. Rings mark each participant’s three largest EB50 DNA fractions."
     ),
     7: (
         "Five-CpG patterns on single reads illustrate two of six candidate regions. A scatterplot compares "

@@ -24,20 +24,30 @@ def verify_states():
 
     parts = read("state_contributions")
     means = read("state_means")
-    values = read("factor_values").query("study == 'This Study' and scenario == 'Binding regions'")
+    values = read("factor_values").query(
+        "study == 'This Study' and scenario == 'Binding regions'"
+    )
     public = read("contrasts").query(
         "study == 'GSE280090' and scenario == 'Binding regions' and q < 0.05"
     )
     selected = set(public.groupby("factor").size().loc[lambda sizes: sizes == 2].index)
     assert set(parts.factor) == selected and len(selected) == 8
     assert set(parts.state) == set(read("states").state)
-    assert len(parts) == 16 * 8 * 17 and not parts.duplicated(["unit", "factor", "state"]).any()
+    assert (
+        len(parts) == 16 * 8 * 17
+        and not parts.duplicated(["unit", "factor", "state"]).any()
+    )
     assert parts.groupby(["unit", "state"]).fraction.nunique().eq(1).all()
-    close(parts.fraction * (parts.site_ref_pct - parts.flank_ref_pct), parts.contribution_pp)
+    close(
+        parts.fraction * (parts.site_ref_pct - parts.flank_ref_pct),
+        parts.contribution_pp,
+    )
     breakdown = parts.groupby(["unit", "diagnosis", "tissue", "factor"])
     predicted = breakdown[["site_pp", "flank_pp", "contribution_pp"]].sum()
     truth = values.set_index(predicted.index.names).loc[predicted.index]
-    close(predicted.values, truth[["site_expected", "flank_expected", "expected"]].values)
+    close(
+        predicted.values, truth[["site_expected", "flank_expected", "expected"]].values
+    )
     close(breakdown.fraction.sum(), 1)
     close(truth.observed - predicted.contribution_pp, truth.residual)
     # The per-person summary beneath the heatmaps is valid only if the leading
@@ -46,7 +56,9 @@ def verify_states():
     leaders = parts[parts.leading]
     assert leaders.groupby("unit").state.nunique().eq(1).all()
     assert leaders.index.equals(
-        parts.loc[parts.groupby(["unit", "factor"]).fraction.idxmax()].sort_index().index
+        parts.loc[parts.groupby(["unit", "factor"]).fraction.idxmax()]
+        .sort_index()
+        .index
     )
     g = parts.groupby(["diagnosis", "factor", "state"])
     displayed = means.set_index(["diagnosis", "factor", "state"]).sort_index()
@@ -80,7 +92,9 @@ def verify_states():
         )
         null, observed, x2, y2 = np.zeros(1), 0.0, 0.0, 0.0
         for _, block in z.groupby(["diagnosis", "tissue"]):
-            x, y = (rankdata(block[col]) / len(block) for col in ("fraction", "observed"))
+            x, y = (
+                rankdata(block[col]) / len(block) for col in ("fraction", "observed")
+            )
             x -= x.mean()
             y -= y.mean()
             observed += x @ y
@@ -94,7 +108,88 @@ def verify_states():
     print("Verified 2,176 state contributions and 136 exact tests in This Study.")
 
 
+def verify_cpg():
+    """Check every band, dot and top-three ring against the position table and EB50."""
+    from marker_cpg import inputs, BANDS
+
+    regions, sites, units, m, n = inputs()
+    coverage, fractions = read("marker_samples"), read("state_contributions")
+    dots, bands = read("marker_signal"), read("marker_bands")
+    assert len(sites) == 140278 and len(regions) == 9496
+    assert sites.start.ge(0).all() and (sites.start % 1000 < 999).all()
+    assert not sites.duplicated(["chrom", "start"]).any()
+    np.testing.assert_array_equal(
+        sites.region, sites.chrom * 300000 + sites.start // 1000
+    )
+    np.testing.assert_array_equal(
+        sites.region.value_counts().loc[regions.index], regions.sites
+    )
+    assert (n.sum(axis=1) > 0).sum() == 138710
+    assert len(units) == len(coverage) == 16 and coverage.unit.is_unique
+    assert coverage.diagnosis.tolist() == ["AML"] * 3 + ["ALL"] * 6 + ["Control"] * 7
+    ref = read("coverage").set_index("unit").loc[units].reset_index()
+    assert ref.study.eq("This Study").all()
+    assert list(coverage.unit) == list(
+        ref.sort_values(
+            ["diagnosis", "precursor_pct", "unit"],
+            key=lambda s: (
+                s.map({"AML": 0, "ALL": 1, "Control": 2})
+                if s.name == "diagnosis"
+                else s
+            ),
+        ).unit
+    )
+    check = coverage.set_index("unit").loc[units]
+    assert (check.diagnosis.to_numpy() == ref.diagnosis.to_numpy()).all()
+    close(check.calls, n.sum(0))
+    close(check.modified_calls, m.sum(0))
+    close(check.covered, (n > 0).sum(0))
+    assert ((n > 0).sum(), n.sum()) == (438825, 675086)
+    x = np.divide(m * 100.0, n, out=np.full(n.shape, np.nan), where=n > 0)
+    close(check.modified_pct, np.nanmean(x, axis=0))
+    assert len(dots) == 16 * 17 and len(bands) == len(dots) * BANDS
+    assert np.array_equal(dots.groupby("unit").top_three.sum(), np.full(16, 3))
+    assert not bands.duplicated(["band", "unit", "state"]).any()
+    assert set(dots.state) == set(read("states").state)
+    assert set(bands.state) == set(dots.state)
+    for source in (dots, bands):
+        assert source.column.eq(
+            source.unit.map(coverage.set_index("unit").column)
+        ).all()
+        assert source.diagnosis.eq(source.unit.map(check.diagnosis)).all()
+    raw = fractions.drop_duplicates(["unit", "state"]).pivot(
+        index="unit", columns="state", values="fraction"
+    )
+    rank = raw.rank(axis=1, ascending=False)
+    table = sites.join(regions[["state", "contrast_pp"]], on="region")
+    assert regions.state.str.contains("|", regex=False).sum() == 3
+    for state, block in dots.groupby("state"):
+        use = table.state.str.split("|", regex=False).apply(
+            lambda values: state in values
+        )
+        ix = table[use].sort_values(["contrast_pp", "chrom", "start"]).index.to_numpy()
+        means = block.set_index("unit").loc[units]
+        close(means.eb50_pct, 100 * raw.loc[units, state])
+        np.testing.assert_array_equal(means.top_three, rank.loc[units, state] <= 3)
+        assert means.sites.eq(len(ix)).all()
+        close(means.covered, (n[ix] > 0).sum(0))
+        close(means.modified_pct, np.nanmean(x[ix], axis=0))
+        parts = bands[bands.state == state].set_index(["band", "unit"])
+        for j, subset in enumerate(np.array_split(ix, BANDS), 1):
+            part = parts.loc[j].loc[units]
+            assert part.sites.eq(len(subset)).all()
+            count = (n[subset] > 0).sum(0)
+            close(part.covered, count)
+            assert np.array_equal(part.modified_pct.isna(), count == 0)
+            close(
+                part.modified_pct.fillna(0),
+                np.nansum(x[subset], axis=0) / np.maximum(1, count),
+            )
+    print("Verified 140,278 CpGs, 3,264 bands, 272 dots and 48 EB50 rings.")
+
+
 def verify():
+    verify_cpg()
     verify_states()
     design = read("design").iloc[0]
     assert (design.marker_union, design.eligible_bins, design.binding_bins) == (
@@ -125,7 +220,12 @@ def verify():
         close(d.own, np.diag(loss))
         close(d.gain, loss.mean(axis=1) - d.own)
         assert (d.gain > 0).sum() == n
-        s = read("specificity").query("study==@study and Q==0").set_index("unit").loc[d.index]
+        s = (
+            read("specificity")
+            .query("study==@study and Q==0")
+            .set_index("unit")
+            .loc[d.index]
+        )
         close(d.own, s.own)
         assert (s.mature_only > s.own).all()
         close(100 * (1 - d.own / d.common), s.gain)
@@ -146,12 +246,19 @@ def verify():
         for _, group in data.groupby(["study", "tissue"]):
             na, nb = group.groupby("diagnosis").unit.nunique().loc[["ALL", "AML"]]
             weights.append(na * nb / (na + nb))
-            means = group.groupby(["diagnosis", "factor"])[["observed", "residual"]].mean()
+            means = group.groupby(["diagnosis", "factor"])[
+                ["observed", "residual"]
+            ].mean()
             differences.append(
-                (means.loc["ALL"] - means.loc["AML"]).loc[sorted(d.factor.unique())].values
+                (means.loc["ALL"] - means.loc["AML"])
+                .loc[sorted(d.factor.unique())]
+                .values
             )
         actual = np.average(differences, axis=0, weights=weights)
-        close(actual, d.pivot(index="factor", columns="contrast", values="estimate").values)
+        close(
+            actual,
+            d.pivot(index="factor", columns="contrast", values="estimate").values,
+        )
     assert (results.query("study=='This Study'").q >= 0.05).all()
     public = results.query("study=='GSE280090' and q<.05")
     A, B = [set(public[public.contrast == c].factor) for c in ["Observed", "Residual"]]
@@ -171,7 +278,9 @@ def verify():
             ]
         )
     draws = np.array(list(product(*obs))).mean(axis=1)
-    e = results.query("study=='This Study' and contrast=='Residual' and factor=='EBF1'").iloc[0]
+    e = results.query(
+        "study=='This Study' and contrast=='Residual' and factor=='EBF1'"
+    ).iloc[0]
     close(e.p, np.mean(abs(draws) >= abs(e.estimate) - 1.0e-8))
     print(
         "Verified 52 profiles, 882 primary contrasts, 9 local assignments and all plotted denominators."

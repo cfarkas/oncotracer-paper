@@ -41,7 +41,7 @@ def export(BASE, stem, expected):
                 A=["EB50", "17 reference cell states", "EBF1", "GSE280090"],
                 B=["This Study", "GSE280090", "MEF2B", "PAX5", "Diagnosis", "Study", "AML (28)", "ALL (17)", "Ctrl (7)"],
                 C=["This Study", "GSE280090", "MEF2B", "PAX5"],
-                D=["This Study", "Neutrophil", "Monocyte", "Rank correlation", "136", "0.914", "0.989"],
+                D=["This Study", "140,278", "Neutrophil", "Monocyte", "CpGs measured", "Top 3 EB50 shares"],
             )
             assert not re.search(r"\bns\b", page.get_text())
         else:
@@ -58,6 +58,8 @@ def export(BASE, stem, expected):
         for panel, labels in required.items():
             panel_text = page.get_text(clip=pdf.Rect(boxes[panel]))
             assert all(t in panel_text for t in labels), (panel, labels, panel_text)
+            if stem == "Figure_8" and panel == "C":
+                assert "0 = measured matches expected" not in panel_text
             if stem == "Figure_8" and panel in {"B", "C"}:
                 assert re.search(r"\*{1,4}", panel_text), panel
         words = page.get_text("words")

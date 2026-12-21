@@ -25,7 +25,7 @@ LAYOUT = {
     "Fig5": "Motif coverage|Motif variants|Chromosome profiles|Site versus flank replication|Motif centers between groups|Read examples|Motifs by tissue|Leukemia subtype contrast|Paired motif comparison|Clinical and cell associations",
     "Fig6": "Marrow case|Spanning reads|Promoter methylation|Linked genes|Culture flow cytometry|Marrow immunostaining|CNS case|Spanning reads|Promoter methylation|Linked genes|CNS immunostaining",
     "Fig7": "Training design|TAOK3 reads|UEVLD reads|Six candidate blocks|Within-read patterns|Site and flank distributions|Switches across factors|Blood cell map|Single-cell groups|Reference contrasts|Mixed reads",
-    "Fig8": "Cell mixture and reference binding sites|Measured and residual contrasts|Eight shared factors|EB50 contributions and measured associations",
+    "Fig8": "Cell mixture and reference binding sites|Measured and residual contrasts|Eight shared factors|CpG modification across EB50 marker regions",
     "Supp1": "|".join(["Candidate breakpoint and translations"] * 14),
     "Supp2": "Template depth|ClinVar observations|Variant evidence|Read counts",
     "Supp3": "Model design|Training curves|Blood benchmarks|Brain benchmarks",
@@ -127,13 +127,13 @@ def panels():
                 status = "Schematic"
                 detail = "Illustrates EBF1 contrasts from the same public profiles as panel B."
             elif key == "Fig8D":
-                with (dest / "composition/results/state_associations.tsv").open() as handle:
-                    primary = [r for r in csv.DictReader(handle, delimiter="\t") if r["analysis"] == "Primary"]
-                assert len(primary) == 136
-                low = min(float(t["q"]) for t in primary)
-                assert f"{low:.3f}" in text and low >= 0.05 and "*" not in text
-                status = "Adjusted"
-                detail = "No adjusted associations among 136 local tests. The heatmaps partition predictions."
+                with (dest / "composition/results/marker_signal.tsv").open() as handle:
+                    signal = list(csv.DictReader(handle, delimiter="\t"))
+                assert len(signal) == 272 and sum(t["top_three"] == "True" for t in signal) == 48
+                assert "140,278" in text and "Top 3 EB50 shares" in text and "*" not in text
+                assert "associations" not in text.lower() and "Raw P" not in text
+                status = "Descriptive"
+                detail = "CpGs at EB50 markers in 16 study participants. Rings show the three largest EB50 shares per person."
             elif name == "Fig8":
                 subset = [t for t in tests if t["panel"] == letter]
                 expected = Counter(t["symbol"] for t in subset)

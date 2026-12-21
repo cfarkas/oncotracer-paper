@@ -29,7 +29,10 @@ OCHRE = "#b15d16"
 SLATE = "#627386"
 
 TILES = dict(
-    A=(0, 0, 1200, 268), B=(0, 268, 1200, 880), C=(0, 880, 1200, 1234), D=(0, 1234, 1200, 1863)
+    A=(0, 0, 1200, 268),
+    B=(0, 268, 1200, 880),
+    C=(0, 880, 1200, 1234),
+    D=(0, 1234, 1200, 1797),
 )
 TESTS = pd.read_table(DEST / "panel_tests.tsv")
 DIVERGE = mpl.colors.LinearSegmentedColormap.from_list(
@@ -130,7 +133,9 @@ def beeswarm(val, dy, max_x):
     occupied = []
     offsets = np.zeros(len(val))
     for i in np.argsort(val, kind="stable"):
-        for shift in np.r_[0, np.array([[k, -k] for k in range(1, 22)]).ravel()] * max_x:
+        for shift in (
+            np.r_[0, np.array([[k, -k] for k in range(1, 22)]).ravel()] * max_x
+        ):
             if all(
                 ((val[i] - level) / dy) ** 2 + ((shift - v) / max_x) ** 2 >= 0.999
                 for level, v in occupied
@@ -209,7 +214,9 @@ def schematic(f):
         for v in (92, 112):
             ax.add_patch(Circle((x, v), 3.05, fc="#e5b556", ec="#c8993d", lw=0.4))
     for side in [-1, 1]:
-        points = np.array([(6, 88), (16, 77), (26, 78), (24, 90), (15, 97), (11, 120), (6, 120)])
+        points = np.array(
+            [(6, 88), (16, 77), (26, 78), (24, 90), (15, 97), (11, 120), (6, 120)]
+        )
         ax.add_patch(
             Polygon(
                 np.c_[213 + side * points[:, 0], points[:, 1]],
@@ -222,7 +229,9 @@ def schematic(f):
     x = 213 + np.sin((y - 99) / 11) * np.minimum(14, abs(y - 101) * 0.28)
     ax.plot(x, y, color=TEAL, lw=2.4)
     for j in (15, 34, 97, 121):
-        ax.add_patch(Circle((x[j], y[j]), 3.7, fc=PLUM if j != 34 else "white", ec=PLUM, lw=1))
+        ax.add_patch(
+            Circle((x[j], y[j]), 3.7, fc=PLUM if j != 34 else "white", ec=PLUM, lw=1)
+        )
     f.txt(137, 192, "Native nanopore reads", 14.1, True)
     f.txt(137, 215, "5mC + 5hmC at CpGs", 13.1)
     f.txt(137, 237, "52 profiles in two cohorts", 12.6)
@@ -239,14 +248,20 @@ def schematic(f):
                 Circle(
                     (xx, y),
                     4.6,
-                    fc=(c if "1010110011110100010110101011"[7 * k + j] == "1" else "white"),
+                    fc=(
+                        c
+                        if "1010110011110100010110101011"[7 * k + j] == "1"
+                        else "white"
+                    ),
                     ec=c,
                     lw=1.15,
                 )
             )
     arrow(ax, (450, 109), (478, 109))
     y = 48
-    for height, c in zip([32, 49, 19, 24], ["#5871ae", "#ce705f", "#438f87", "#c69739"]):
+    for height, c in zip(
+        [32, 49, 19, 24], ["#5871ae", "#ce705f", "#438f87", "#c69739"]
+    ):
         ax.add_patch(Rectangle((488, y), 47, height, fc=c, ec="white", lw=1.3))
         y += height
     f.txt(416, 192, "17 reference cell states", 14.1, True)
@@ -258,7 +273,9 @@ def schematic(f):
     for i, x in enumerate(centers):
         c = [SLATE, TEAL, SLATE][i]
         f.txt(x, 58, ["Flank", "Site", "Flank"][i], 13.5, True, c)
-        ax.add_patch(Rectangle((x - 32, 76), 64, 94, ec="none", fc=blend(c, "white", 0.88)))
+        ax.add_patch(
+            Rectangle((x - 32, 76), 64, 94, ec="none", fc=blend(c, "white", 0.88))
+        )
     for y, pat, c in [(103, "111010001111", PLUM), (149, "111011101101", TEAL)]:
         ax.plot([598, 884], [y, y], lw=1.45, color=c)
         for k, x in enumerate(centers):
@@ -328,15 +345,25 @@ def heatmaps(f, data):
     w = 437
     for x, kind in [(80, "Observed"), (680, "Residual")]:
         # Each heatmap and both annotation strips share a single column index.
-        mat = data.pivot(index="row", columns="column", values=kind.lower() + "_centered")
+        mat = data.pivot(
+            index="row", columns="column", values=kind.lower() + "_centered"
+        )
         assert list(mat.columns) == units.column.tolist() and mat.notna().all().all()
         ax = f.axes(x, top + 112, w, 482)
         ax.set_axis_off()
-        ax.imshow(mat, cmap=DIVERGE, vmin=-5, vmax=5, aspect="auto", interpolation="none")
+        ax.imshow(
+            mat, cmap=DIVERGE, vmin=-5, vmax=5, aspect="auto", interpolation="none"
+        )
         offset = 0
         for group, n in groups.items():
             label = "Ctrl" if group == "Control" else group
-            f.txt(x + (offset + n / 2) * w / len(units), top + 73, f"{label} ({n})", 12.3, True)
+            f.txt(
+                x + (offset + n / 2) * w / len(units),
+                top + 73,
+                f"{label} ({n})",
+                12.3,
+                True,
+            )
             offset += n
         for tag, y, keys, palette in [
             ("Diagnosis", 83, units.diagnosis, colors),
@@ -345,7 +372,9 @@ def heatmaps(f, data):
             strip = f.axes(x, top + y, w, 10)
             f.label(x - 6, top + y + 5, tag, 11.9, "bold", INK, "right")
             strip.imshow(
-                [[mpl.colors.to_rgb(palette[k]) for k in keys]], aspect="auto", interpolation="none"
+                [[mpl.colors.to_rgb(palette[k]) for k in keys]],
+                aspect="auto",
+                interpolation="none",
             )
             strip.set_axis_off()
             for cut in groups.cumsum().iloc[:-1]:
@@ -400,7 +429,6 @@ def violins(f, shared, data):
     )
     ax.axhline(0, color=SLATE, lw=0.8 * f.s, ls="--")
     ax.set_ylabel("Measured minus expected (pp)")
-    f.label(348, top + 18, "0 = measured matches expected", 12.2, "normal", SLATE)
     ax.tick_params(axis="x", length=0, pad=9 * f.s, labelsize=13.7 * f.s)
     for j, gene in enumerate(shared):
         part = data[data.factor == gene]
@@ -409,7 +437,9 @@ def violins(f, shared, data):
         if j:
             ax.axvline(j - 0.5, c=GRID, lw=0.8 * f.s)
         for diagnosis, x, c in [("ALL", j - 0.208, BLUE), ("AML", j + 0.208, RED)]:
-            vals = part[(part.study == PUBLIC) & (part.diagnosis == diagnosis)].residual.to_numpy()
+            vals = part[
+                (part.study == PUBLIC) & (part.diagnosis == diagnosis)
+            ].residual.to_numpy()
             u = np.linspace(vals.min(), vals.max(), 160)
             kde = gaussian_kde(vals)(u)
             d = 0.16 * kde / kde.max()
@@ -453,179 +483,185 @@ def violins(f, shared, data):
             )
 
 
-def states(f, factors):
-    """The three matrices partition a prediction. Dots use independently measured contrasts."""
+# Keep the marker heatmap and sample summaries in the same order.
+# The row breaks separate broad reference classes, not inferred tumor lineages.
+FAMILIES = [
+    ("Myeloid", ["Neutrophil", "Monocyte", "Eosinophil", "Basophil", "Megakaryocyte"]),
+    (
+        "Precursors",
+        [
+            "HSC/MPP",
+            "Myeloid progenitor",
+            "Erythroid progenitor",
+            "Lymphoid progenitor",
+        ],
+    ),
+    (
+        "Lymphoid",
+        [
+            "Naive B cell",
+            "Memory B cell",
+            "NK cell",
+            "Naive CD4 T cell",
+            "Memory CD4 T cell",
+            "Naive CD8 T cell",
+            "Memory CD8 T cell",
+            "Regulatory T cell",
+        ],
+    ),
+]
+STATE_ORDER = [name for _, group in FAMILIES for name in group]
+BREAKS = np.cumsum([len(group) for _, group in FAMILIES])
+ROW = 25
+GROUPS = [("AML", "AML", RED), ("ALL", "ALL", BLUE), ("Control", "Controls", GREEN)]
+NO_CALL = "#d6d9dc"
+SIGNAL = mpl.colors.LinearSegmentedColormap.from_list(
+    "modified",
+    ["#243d80", "#628bc1", "#b3d4df", "#fcf7ee", "#f7bd8b", "#d96249", "#8b163b"],
+    257,
+)
+SIGNAL.set_bad(NO_CALL)
+
+
+def matrix_labels(f, left, width, samples, y):
+    """Identical sample order in both views, with a small gap at diagnosis changes."""
+    bounds = []
+    for g, (code, label, col) in enumerate(GROUPS):
+        block = samples[samples.diagnosis.eq(code)]
+        x = left + (block.column.min() - 1) * width + 8 * g
+        w = width * len(block)
+        f.txt(x + w / 2, y - 37, label, 13, True, col)
+        f.rule(x, x + w, y - 26, col, 2.0)
+        for i, unit in enumerate(block.unit):
+            f.txt(x + width * (i + 0.5), y - 13, unit, 11.3 if width < 30 else 12.0)
+        bounds.append((x, w, block))
+    return bounds
+
+
+def diameter(count):
+    return 3.0 + 3.2 * np.log10(np.maximum(count, 1))
+
+
+def states(f):
     top = TILES["D"][1]
-    order = [
-        "Neutrophil",
-        "Monocyte",
-        "Eosinophil",
-        "Basophil",
-        "Megakaryocyte",
-        "HSC/MPP",
-        "Myeloid progenitor",
-        "Erythroid progenitor",
-        "Lymphoid progenitor",
-        "Naive B cell",
-        "Memory B cell",
-        "NK cell",
-        "Naive CD4 T cell",
-        "Memory CD4 T cell",
-        "Naive CD8 T cell",
-        "Memory CD8 T cell",
-        "Regulatory T cell",
-    ]
-    means = read("state_means")
-    checks = read("state_associations").query("analysis == 'Primary'")
-    assert set(means.state) == set(order) and set(means.factor) == set(factors)
-    assert len(checks) == 8 * 17 and checks.q.notna().all()
+    y = top + 118
+    height = len(STATE_ORDER) * ROW
+    samples = read("marker_samples").sort_values("column")
+    signal = read("marker_signal")
+    detail = read("marker_bands")
+    n = samples.sites.unique().item()
     f.label(
-        42,
-        top + 18,
-        "This Study  ·  Cell states contributing to the expected difference",
-        15.6,
-        "bold",
+        42, top + 18, f"This Study  ·  {n:,} CpGs in EB50 marker regions", 15.7, "bold"
     )
-    f.txt(1055, top + 18, "Cell share vs measured signal", 15.6, True)
-    f.rule(17, 908, top + 35, TEAL, 1.45)
-    f.rule(933, 1186, top + 35, SLATE, 1.45)
-    f.label(18, top + 57, "Expected contribution (pp)", 12.9, "bold")
-    tint = mpl.colors.LinearSegmentedColormap.from_list(
-        "reference", ["#063d58", "#096a79", "#46a29b", "#adddd0", "#f5f9f7"], 256
+    f.txt(966, top + 18, "Mean CpG modification per sample", 15.7, True)
+    f.rule(14, 737, top + 34, TEAL, 1.45)
+    f.rule(758, 1184, top + 34, TEAL, 1.45)
+    f.label(14, top + 54, "Modification (%)", 12.9, "bold")
+    ramp(f, 145, top + 44, 163, SIGNAL, (0, 100), ["0", "25", "50", "75", "100"])
+    f.swatch(342, top + 52, "Unmeasured", NO_CALL, "s", 12.3)
+    f.label(463, top + 53, "12 CpG bands per cell type", 12.5)
+    f.label(758, top + 54, "CpGs measured", 12.5, "bold")
+    for where, number in [(868, 10), (905, 100), (949, 1000), (1009, 10000)]:
+        f.fig.add_artist(
+            Line2D(
+                [where / 1200],
+                [1 - (top + 54) / f.H],
+                marker="o",
+                ms=diameter(number) * f.s,
+                color="#607380",
+                transform=f.fig.transFigure,
+                markeredgewidth=0,
+            )
+        )
+        f.label(where + 12, top + 54, f"{number:,}", 11.5)
+    f.fig.add_artist(
+        Line2D(
+            [1079 / 1200],
+            [1 - (top + 53) / f.H],
+            marker="o",
+            ms=17 * f.s,
+            mfc="white",
+            mec=INK,
+            mew=1.2 * f.s,
+            transform=f.fig.transFigure,
+        )
     )
-    ramp(f, 207, top + 49, 170, tint, (-11, 0), ["−11", "−5.5", "0"])
-    f.label(420, top + 58, "EB50 DNA share × reference site–flank difference", 12.8)
-    f.label(934, top + 57, "Rank correlation", 12.5, "bold")
-    ramp(f, 1052, top + 49, 121, DIVERGE, (-0.8, 0.8), ["−0.8", "0", "+0.8"])
-    x0, width, h = 177, 220, 353
-    y = top + 159
-    step = h / len(order)
-    f.label(121, top + 145, "EB50 cell state", 12.7, "bold", INK, "right")
-    for j, cell_name in enumerate(order):
+    f.label(1092, top + 54, "Top 3 EB50 shares", 11.3, "bold")
+    f.label(14, y - 14, "Cell type", 12.6, "bold")
+    f.label(186, y - 14, "CpGs", 12.6, "bold", INK, "right")
+    totals = signal.groupby("state").sites.first()
+    for i, state in enumerate(STATE_ORDER):
+        f.label(14, y + (i + 0.5) * ROW, state.replace("Naive", "Naïve"), 12.5)
         f.label(
-            138,
-            y + (j + 0.5) * step,
-            cell_name.replace("Naive", "Naïve"),
-            12.4,
+            187,
+            y + (i + 0.5) * ROW,
+            f"{totals[state]:,}",
+            11.8,
             "normal",
-            INK,
+            SLATE,
             "right",
         )
-
-    def column_titles(x, width):
-        for j, name in enumerate(factors):
-            f.label(
-                x + (j + 0.5) * width / 8,
-                y - 8,
-                name,
-                11.9,
-                "bold",
-                INK,
-                "left",
-                rotation=60,
-                rotation_mode="anchor",
+    # Each tile uses the same reference-defined CpG ranks across all people.
+    for x, w, people in matrix_labels(f, 200, 32.5, samples, y):
+        vals = detail.pivot(
+            index=["state", "band"], columns="unit", values="modified_pct"
+        )
+        vals = vals.reindex(pd.MultiIndex.from_product([STATE_ORDER, range(12, 0, -1)]))
+        ax = f.canvas(x, y, w, height)
+        for i in range(len(STATE_ORDER)):
+            ax.imshow(
+                vals[people.unit].iloc[i * 12 : i * 12 + 12],
+                vmin=0,
+                vmax=100,
+                cmap=SIGNAL,
+                extent=[0, w, (i + 1) * ROW - 2, i * ROW + 2],
+                aspect="auto",
+                interpolation="none",
             )
-
-    for x, group, label, color in [
-        (x0, "AML", "AML", RED),
-        (x0 + 260, "ALL", "ALL", BLUE),
-        (x0 + 520, "Control", "Controls", GREEN),
-    ]:
-        g = means[means.diagnosis == group]
-        f.txt(x + width / 2, top + 90, f"{label} ({g.n.iloc[0]})", 14.3, True, color)
-        column_titles(x, width)
-        f.label(x - 19, y - 18, "DNA\n%", 11.1, "bold", SLATE, "center")
-        table = g.pivot(index="state", columns="factor", values="mean_pp").loc[order, factors]
-        assert table.min().min() > -11 and table.max().max() < 0
-        ax = f.axes(x, y, width, h)
-        ax.imshow(table, cmap=tint, vmin=-11, vmax=0, aspect="auto", interpolation="none")
-        ax.set_axis_off()
-        frac = g.drop_duplicates("state").set_index("state").loc[order, "mean_fraction"]
-        for j, value in enumerate(frac):
-            f.label(
-                x - 4, y + (j + 0.5) * step, f"{100 * value:.1f}", 11.4, "normal", SLATE, "right"
-            )
-        for col, row in enumerate(table.to_numpy().argmin(0)):
-            value = table.iloc[row, col]
-            text = f"{value:.1f}".replace("-", "−")
-            ax.text(
-                col,
-                row,
-                text,
-                ha="center",
-                va="center",
-                fontsize=10.3 * f.s,
-                color="white" if value <= -6 else INK,
-                fontweight="bold",
-            )
-        for cut in [4.5, 8.5, 10.5]:
-            ax.axhline(cut, c="white", lw=1.35 * f.s)
-        for cut in np.arange(0.5, 7.6):
-            ax.axvline(cut, c="white", lw=0.55 * f.s)
-
-    # This correlation uses each participant's measured difference, without subtracting
-    # a prediction that already contains the fraction on the other axis.
-    x, width = 941, 240
-    f.txt(x + width / 2, top + 90, "Within diagnosis and specimen", 13.5, True)
-    column_titles(x, width)
-    ax = f.axes(x, y, width, h)
-    ax.set_axis_off()
-    ax.set(xlim=(-0.5, 7.5), ylim=(16.5, -0.5))
-    for j in range(17):
-        ax.axhline(j, c="#d6dddf", lw=0.65 * f.s, zorder=0)
-    for cut in [4.5, 8.5, 10.5]:
-        ax.axhline(cut, c="#a7b8c2", lw=0.8 * f.s)
-    rs = checks.pivot(index="state", columns="factor", values="rank_r").loc[order, factors]
-    xx, yy = np.meshgrid(range(8), range(17))
-    ax.scatter(
-        xx.ravel(),
-        yy.ravel(),
-        s=(13.5 * f.s) ** 2,
-        c=rs.values.ravel(),
-        cmap=DIVERGE,
-        vmin=-0.8,
-        vmax=0.8,
-        lw=0.42 * f.s,
-        edgecolor="#88919b",
-    )
-    f.label(138, top + 535, "Expected (pp)", 12.2, "bold", INK, "right")
-    for start, group in [(x0, "AML"), (x0 + 260, "ALL"), (x0 + 520, "Control")]:
-        total = means[means.diagnosis == group].groupby("factor").mean_pp.sum().loc[factors]
-        f.rule(start, start + 220, top + 521, TEAL)
-        for j, value in enumerate(total):
-            f.txt(
-                start + 220 * (j + 0.5) / 8, top + 535, f"{value:.1f}".replace("-", "−"), 10.1, True
-            )
-    f.rule(941, 1181, top + 521, SLATE)
-    f.txt(1061, top + 535, f"{(checks.q < 0.05).sum()} of {len(checks)} at q < 0.05", 12.7, True)
-    f.label(138, top + 581, "Leading state\nper person", 12.5, "bold", INK, "right")
-    for start, group, color in [
-        (x0, "AML", RED),
-        (x0 + 260, "ALL", BLUE),
-        (x0 + 520, "Control", GREEN),
-    ]:
-        g = means[means.diagnosis == group]
-        counts = g.pivot(index="state", columns="factor", values="people_leading")
-        assert counts.nunique(axis=1).eq(1).all()
-        n = g.n.iloc[0]
-        for row, (name, count) in enumerate(counts.iloc[:, 0].sort_values(ascending=False).items()):
-            if not count:
-                break
-            yy = top + 559 + 16.8 * row
-            f.label(start, yy, name.replace("Naive", "Naïve"), 11.8, "normal")
-            strip = f.canvas(start + 115, yy - 5, 70, 10)
-            for k in range(n):
-                strip.add_patch(
-                    Circle((5 + 10 * k, 5), 3.75, ec="none", fc=color if k < count else GRID)
+        for dx in np.arange(1, len(people)) * w / len(people):
+            ax.axvline(dx, lw=0.52 * f.s, color="white")
+    # A ring locates the three largest EB50 estimates for this participant.
+    for x, w, people in matrix_labels(f, 758, 25.5, samples, y):
+        a = f.canvas(x, y, w, height)
+        view = signal[signal.unit.isin(people.unit)]
+        dx = (view.column.to_numpy() - people.column.min() + 0.5) * w / len(people)
+        dy = (pd.Index(STATE_ORDER).get_indexer(view.state) + 0.5) * ROW
+        sizes = (diameter(view.covered.to_numpy()) * f.s) ** 2
+        a.scatter(
+            dx,
+            dy,
+            c=view.modified_pct.to_numpy(),
+            s=sizes,
+            cmap=SIGNAL,
+            vmin=0,
+            vmax=100,
+            edgecolors="#818e99",
+            linewidths=0.36 * f.s,
+        )
+        use = view.top_three.to_numpy()
+        a.scatter(
+            dx[use],
+            dy[use],
+            facecolors="none",
+            edgecolors=INK,
+            s=(19.5 * f.s) ** 2,
+            linewidths=1.1 * f.s,
+        )
+    for i in range(1, len(STATE_ORDER)):
+        # Break the lines in the gutters, including at the two family boundaries.
+        for left, right in [(13, 737), (758, 1183)]:
+            f.fig.add_artist(
+                Line2D(
+                    [left / 1200, right / 1200],
+                    [1 - (y + i * ROW) / f.H] * 2,
+                    color=SLATE if i in BREAKS else "#91a0a5",
+                    lw=(1.01 if i in BREAKS else 0.72) * f.s,
+                    ls=(0, (8, 4)),
+                    transform=f.fig.transFigure,
                 )
-            f.label(start + 215, yy, f"{count}/{n}", 12, "bold", INK, "right")
-    f.txt(1061, top + 559, "Lowest adjusted q", 12.1, True)
-    for j, (name, label) in enumerate(
-        [("Primary", "All groups"), ("Leukemia only", "Leukemia only")]
-    ):
-        q = read("state_associations").query("analysis == @name").q.min()
-        f.label(969, top + 580 + 19 * j, label, 12, "normal")
-        f.label(1152, top + 580 + 19 * j, f"{q:.3f}", 12, "bold", INK, "right")
+            )
+    f.rule(13, 737, y + height, SLATE, 0.65)
+    f.rule(758, 1183, y + height, SLATE, 0.65)
 
 
 def main():
@@ -634,7 +670,7 @@ def main():
     schematic(f)
     heatmaps(f, data)
     violins(f, shared, data)
-    states(f, shared)
+    states(f)
     if "--preview" in sys.argv:
         f.fig.savefig(sys.argv[-1], dpi=75)
         return

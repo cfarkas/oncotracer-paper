@@ -52,6 +52,7 @@ def verify(folder, stem, letters):
         files.extend(FIG.glob("malignant/results/*.tsv"))
         files.extend(FIG.glob("composition/*.py"))
         files.extend(FIG.glob("composition/results/*.tsv"))
+        files.append(FIG / "composition/results/marker_sites.tsv.gz")
         files.extend([FIG / "composition/plan.md", FIG / "subpanels/Figure_8_A.svg"])
         files.extend([FIG / "make_figure8.sh", proof / "panel_tests.tsv"])
     else:

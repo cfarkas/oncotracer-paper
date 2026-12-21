@@ -47,7 +47,7 @@ bash example.sh --public
 
 Open `GSE280090/figure8/` for the graphs and statistics. Of 147 factors, 24 differed before accounting for cell composition and 11 differed after adjustment. Eight appeared in both sets.
 
-For EBF1, the measured B-ALL minus AML difference was −3.78 percentage points. The cell mixtures predicted −2.05, leaving a residual difference of −1.73. [Panel D](Fig8/composition/cell_states.py) breaks down the prediction for our study. It requires the separate study inputs. Public data alone reproduce the public comparisons in A–C.
+For EBF1, the measured B-ALL minus AML difference was −3.78 percentage points. The cell mixtures predicted −2.05, leaving a residual difference of −1.73. [Panel D](Fig8/composition/marker_cpg.py) shows measured CpG modification at the markers for 17 blood cell types in our 16 study samples. It requires the study data. Public data alone reproduce the public comparisons in A–C.
 
 ## Find a figure
 

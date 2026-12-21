@@ -5,16 +5,32 @@ import pandas as pd
 
 BASE = Path(__file__).resolve().parent / "results"
 NOTES = {
+    "marker_samples": (
+        "D Samples",
+        "This Study. Each column corresponds to one person in the order of panel B. GRCh38 positions count once. Only confident calls contribute. The denominator includes only covered sites.",
+    ),
+    "marker_signal": (
+        "D CpG signal",
+        "Dot color gives the mean of per-CpG modification percentages. Diameter grows with log10(covered sites). A ring marks a top-three EB50 DNA share in that sample. The state describes the reference, not the cellular source of a read.",
+    ),
+    "marker_bands": (
+        "D Heatmap",
+        "Each state has 12 bands of similar CpG count. Band 1 at the bottom has the lowest signed reference contrast. Gray indicates no confident calls. The mean over measured CpGs weights each site once.",
+    ),
+    "marker_regions": (
+        "D Marker regions",
+        "GRCh38, 0-based, end exclusive. Reference contrast is the state percentage minus the mean for the other 16 states. The greatest absolute contrast assigns the state. A vertical bar joins tied states. Totals count shared positions once.",
+    ),
     "state_means": (
-        "D Predicted contributions",
+        "Predicted contributions",
         "This Study. Group means of each EB50 share and its signed term in the prediction. Rank 1 is the largest absolute mean. People leading counts participants whose largest term came from that state.",
     ),
     "state_associations": (
-        "D Measured associations",
+        "Measured associations",
         "This Study. Rank correlation of the cell fraction with the measured site–flank difference within diagnosis and material. Exact two-sided tests. Benjamini–Hochberg over 136 pairs per analysis. Singletons carry no information.",
     ),
     "state_contributions": (
-        "D Individual predictions",
+        "Individual predictions",
         "This Study. Each state contributes its EB50 fraction × reference site–flank difference. Sum contribution_pp over 17 states to recover the expected difference for each profile and factor. A residual cannot be partitioned by state.",
     ),
     "design": (
